@@ -36,25 +36,30 @@
 
 ## ✨ Визуальный обзор
 
-### Раскрытое уведомление Live Activity (при нажатии на островок в статус-баре, Dark & Light)
+### Раскрытое уведомление Live Activity (ProgressStyle и Android 17+ MetricStyle)
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/assets/live_activity_dark.png" width="270" alt="Раскрытая карточка Live Activity в тёмной теме на Pixel 11 Pro XL" />
+    <td align="center" width="33%">
+      <img src="docs/assets/live_activity_dark.png" width="240" alt="Раскрытая карточка Live Activity в тёмной теме на Pixel 11 Pro XL" />
       <br />
-      <sub><b>Тёмная тема — раскрытая карточка Live Update</b></sub>
+      <sub><b>ProgressStyle — Тёмная тема</b><br />Раскрытая карточка Live Update</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="docs/assets/live_activity_light.png" width="270" alt="Раскрытая карточка Live Activity в светлой теме на Pixel 11 Pro XL" />
+    <td align="center" width="33%">
+      <img src="docs/assets/live_activity_light.png" width="240" alt="Раскрытая карточка Live Activity в светлой теме на Pixel 11 Pro XL" />
       <br />
-      <sub><b>Светлая тема — раскрытая карточка Live Update</b></sub>
+      <sub><b>ProgressStyle — Светлая тема</b><br />Раскрытая карточка Live Update</sub>
+    </td>
+    <td align="center" width="34%">
+      <img src="docs/assets/live_activity_metric_dark.png" width="240" alt="Android 17+ MetricStyle с живым таймером в семантическом цвете обложки" />
+      <br />
+      <sub><b>Android 17+ MetricStyle</b><br />Живой таймер с цветом из обложки</sub>
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <sub>Снято на <b>Google Pixel 11 Pro XL (Android 18 Beta 1)</b>: динамическая иконка исходного плеера (<code>smallIcon</code>), HSV-акцент из обложки, вертикальный ползунок-пилюля в <code>ProgressStyle</code> и кнопки API 37 <code>STYLE_ICON_ONLY</code> с акцентной пилюлей Play/Pause.</sub>
+  <sub>Снято на <b>Google Pixel 11 Pro XL (Android 18 Beta 1)</b>: динамическая иконка исходного плеера (<code>smallIcon</code>), HSV-акцент из обложки (Dynamic Color), вертикальный ползунок-пилюля в <code>ProgressStyle</code>, живой таймер <code>MetricStyle</code> с семантическим цветом обложки (<code>SEMANTIC_STYLE_*</code>) и кнопки API 37 <code>STYLE_ICON_ONLY</code> с акцентной пилюлей Play/Pause.</sub>
 </p>
 
 ### Настройки Material 3 Expressive и Live-превью в реальном времени (Dark & Light)
@@ -160,9 +165,10 @@ flowchart LR
 
 ---
 
-## 📱 Техническая заметка про волнистый прогресс-бар (Squiggly)
+## 📱 Технические заметки
 
-В Android 16–18 статус-барный островок (`FLAG_PROMOTED_ONGOING`) поддерживает только нативные шаблоны уведомлений (`ProgressStyle`, `MetricStyle`, базовый стиль). Любой кастомный `RemoteViews` моментально лишает уведомление промоушена в островок, а анимированная волна `SquigglyProgress` реализована в SystemUI исключительно внутри закрытого шаблона `MediaStyle`. Чтобы визуально максимально приблизить карточку к Material 3 Expressive, в **LiveMedia Next** используется `ProgressStyle.setStyledByProgress(true)` с динамическим цветом из обложки и кастомным **вертикальным ползунком-пилюлей** (`ic_progress_thumb.xml`).
+- **Волнистый прогресс-бар (Squiggly):** в Android 16–18 статус-барный островок (`FLAG_PROMOTED_ONGOING`) поддерживает только нативные шаблоны уведомлений (`ProgressStyle`, `MetricStyle`, базовый стиль). Любой кастомный `RemoteViews` моментально лишает уведомление промоушена в островок, а анимированная волна `SquigglyProgress` реализована в SystemUI исключительно внутри закрытого шаблона `MediaStyle`. Чтобы визуально максимально приблизить карточку к Material 3 Expressive, в **LiveMedia Next** используется `ProgressStyle.setStyledByProgress(true)` с динамическим цветом из обложки и кастомным **вертикальным ползунком-пилюлей** (`ic_progress_thumb.xml`).
+- **Окрашивание островка в статус-баре (Android 16–18):** SystemUI в Android 16–18 принудительно задаёт нейтральный полупрозрачный фон самого островка (`setColorized(true)` отключает `FLAG_PROMOTED_ONGOING`, а публичного API для заливки фона чипа не существует). Поэтому **LiveMedia Next** использует `setColor()` и `SEMANTIC_STYLE_*` из Android 17+ для окрашивания значка приложения в карточке, трека `ProgressStyle` и основного живого таймера `MetricStyle` в цвет обложки альбома.
 
 ---
 

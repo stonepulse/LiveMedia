@@ -2,6 +2,26 @@
 
 All notable changes in **LiveMedia Next** compared to upstream `RossSihovsk/LiveMedia` `v2.8` (`RELEASE_2.8`, commit `178e719`).
 
+## [3.1] — 2026-12-16
+
+### Added
+- **Semantic artwork-colored primary live timer** in Android 17+ `MetricStyle` (`Notification.SEMANTIC_STYLE_*` mapped from dominant cover art hue when Dynamic Color is enabled).
+- **Native paused timer rendering** (`forPausedStopwatch` / `forPausedTimer`) in the `MetricStyle` status bar chip.
+- **Predictive Back & backup rules:** enabled `android:enableOnBackInvokedCallback="true"` and added explicit `NotificationPrefs.xml` backup rules.
+
+### Fixed
+- **Album art & scheduler race:** fixed async `renderJob` vs `NotificationUpdateScheduler` race that could starve HTTP album art downloads.
+- **LockScreen / AOD & Quick Settings sync:** resolved LockScreen / AOD desync via `ACTION_SCREEN_ON` + `PowerManager.isInteractive`, and fixed `deviceLocked` vs `QSStateProvider.isQsOpen` race.
+- **Android 12+/14+ notification trampoline / BAL:** eliminated indirect BAL risk by switching the Output Switcher action to a direct `PendingIntent.getActivity`.
+- **Media controller & playback controls:** excluded `STATE_ERROR` in `selectBestController`, fixed `SEMANTIC_ACTION_STOP` mis-mapping and stale `sourceActionsCache` invalidation on notification removal, and added a double-skip guard for repeat-one / identical metadata.
+- **Artwork & icon rendering:** handled `Bitmap.Config.HARDWARE` in `downscaleBitmap` and preserved aspect ratio for cached `smallIcon`s.
+- **Accessibility & preferences UX:** auto-enabled "Hide when shade opens" immediately on return from Accessibility Settings with live `SharedPreferences` sync, plus grapheme-count truncation in `buildArtistAlbumTitle`.
+- **UI polish:** added silent background app-list refresh on revisiting the Media Players screen, eliminated ghost spacing when `AnimatedVisibility` collapses, and enabled horizontal scrolling for narrow-screen filter chips.
+
+### Optimized & Cleaned
+- **Wakeups & IPC:** eliminated 1.6 s ticker wakeups for short titles (`needsTickerScroll`), pre-compiled ticker whitespace `Regex`, filtered UI-only keys in `prefsListener`, eliminated double `updateNotification` and idle `activeNotifications` Binder IPC, and cached `PackageManager` app names and fallback launch `PendingIntent`s.
+- **Assets & dead code:** normalized 15 provider vector drawables to `24dp × 24dp`, removed unused `Color.kt`, dead fallback color schemes, and unused strings/constants/imports, achieving **0 Kotlin compiler warnings** and **0 Lint errors**.
+
 ## [3.0-next] — 2026-12-16
 
 ### Added

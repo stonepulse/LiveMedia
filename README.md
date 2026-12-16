@@ -36,25 +36,30 @@
 
 ## ✨ Visual Preview
 
-### Expanded Live Activity Notification (Tapped Status Bar Chip, Dark & Light)
+### Expanded Live Activity Notification (ProgressStyle & Android 17+ MetricStyle)
 
 <table>
   <tr>
-    <td align="center" width="50%">
-      <img src="docs/assets/live_activity_dark.png" width="270" alt="Expanded Live Activity Notification in Dark Mode on Pixel 11 Pro XL" />
+    <td align="center" width="33%">
+      <img src="docs/assets/live_activity_dark.png" width="240" alt="Expanded Live Activity Notification in Dark Mode on Pixel 11 Pro XL" />
       <br />
-      <sub><b>Dark Mode — Expanded Live Update Card</b></sub>
+      <sub><b>ProgressStyle — Dark Mode</b><br />Expanded Live Update card</sub>
     </td>
-    <td align="center" width="50%">
-      <img src="docs/assets/live_activity_light.png" width="270" alt="Expanded Live Activity Notification in Light Mode on Pixel 11 Pro XL" />
+    <td align="center" width="33%">
+      <img src="docs/assets/live_activity_light.png" width="240" alt="Expanded Live Activity Notification in Light Mode on Pixel 11 Pro XL" />
       <br />
-      <sub><b>Light Mode — Expanded Live Update Card</b></sub>
+      <sub><b>ProgressStyle — Light Mode</b><br />Expanded Live Update card</sub>
+    </td>
+    <td align="center" width="34%">
+      <img src="docs/assets/live_activity_metric_dark.png" width="240" alt="Android 17+ MetricStyle with semantic artwork-colored live timer in Dark Mode" />
+      <br />
+      <sub><b>Android 17+ MetricStyle</b><br />Semantic artwork-colored live timer</sub>
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <sub>Captured on <b>Google Pixel 11 Pro XL (Android 18 Beta 1)</b>: dynamic source player <code>smallIcon</code>, HSV album-art accent, <code>ProgressStyle</code> vertical capsule playhead thumb, and API 37 <code>STYLE_ICON_ONLY</code> transport buttons with a primary Play/Pause pill.</sub>
+  <sub>Captured on <b>Google Pixel 11 Pro XL (Android 18 Beta 1)</b>: dynamic source player <code>smallIcon</code>, HSV album-art accent (Dynamic Color), <code>ProgressStyle</code> vertical capsule playhead thumb, <code>MetricStyle</code> semantic artwork-colored primary live timer (<code>SEMANTIC_STYLE_*</code>), and API 37 <code>STYLE_ICON_ONLY</code> transport buttons with a primary Play/Pause pill.</sub>
 </p>
 
 ### Material 3 Expressive Settings & Real-Time Live Preview (Dark & Light)
@@ -160,9 +165,10 @@ flowchart LR
 
 ---
 
-## 📱 Technical Note: Squiggly / Wavy Progress Bar
+## 📱 Technical Notes
 
-Android 16–18 restricts `FLAG_PROMOTED_ONGOING` Live Updates to native system templates (`ProgressStyle`, `MetricStyle`, standard style). Custom `RemoteViews` automatically disqualify promotion to the status bar chip, and the wavy `SquigglyProgress` animation exists only inside SystemUI's private `MediaStyle`. To match Material 3 Expressive as closely as Android permits, LiveMedia Next pairs `ProgressStyle.setStyledByProgress(true)` with album-art dynamic accent coloring and a custom **vertical capsule playhead thumb** (`ic_progress_thumb.xml`).
+- **Squiggly / Wavy Progress Bar:** Android 16–18 restricts `FLAG_PROMOTED_ONGOING` Live Updates to native system templates (`ProgressStyle`, `MetricStyle`, standard style). Custom `RemoteViews` automatically disqualify promotion to the status bar chip, and the wavy `SquigglyProgress` animation exists only inside SystemUI's private `MediaStyle`. To match Material 3 Expressive as closely as Android permits, LiveMedia Next pairs `ProgressStyle.setStyledByProgress(true)` with album-art dynamic accent coloring and a custom **vertical capsule playhead thumb** (`ic_progress_thumb.xml`).
+- **Status Bar Chip Coloring (Android 16–18):** Android 16–18 SystemUI enforces a neutral translucent chip background (`setColorized(true)` disqualifies `FLAG_PROMOTED_ONGOING`, and no public chip-fill API exists). Instead, LiveMedia Next uses `setColor()` + Android 17+ `SEMANTIC_STYLE_*` to tint the expanded card's icon badge, `ProgressStyle` track, and `MetricStyle` primary live timer from album artwork.
 
 ---
 
