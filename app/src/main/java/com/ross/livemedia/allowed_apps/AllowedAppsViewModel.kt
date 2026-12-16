@@ -57,15 +57,17 @@ class AllowedAppsViewModel(application: Application) : AndroidViewModel(applicat
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    fun ensureLoaded() {
-        if (hasStartedLoad) return
+    fun refresh() {
+        val firstLoad = !hasStartedLoad
         hasStartedLoad = true
         viewModelScope.launch {
-            _isLoading.value = true
+            if (firstLoad) {
+                _isLoading.value = true
+            }
             val apps = withContext(Dispatchers.IO) {
                 appRepository.getAllApps()
             }
-            if (apps.none { it.isMediaApp }) {
+            if (firstLoad && apps.none { it.isMediaApp }) {
                 _filterMode.value = AppFilterMode.ALL
             }
             _allApps.value = apps

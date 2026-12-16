@@ -6,6 +6,7 @@ import android.content.Intent
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
@@ -114,17 +115,22 @@ class MediaStateManager(
         )
     }
 
-    fun maybeUpdateMediaController() {
+    fun hasActiveSession(): Boolean = activeMediaController != null && currentState != null
+
+    fun maybeUpdateMediaController(): Boolean {
         val controllers = try {
             mediaSessionManager.getActiveSessions(listenerComponent)
         } catch (e: SecurityException) {
             logger.e("Cannot query active media sessions", e)
             emptyList()
         }
-        updateControllersList(controllers)
+        return updateControllersList(controllers)
     }
 
-    private fun updateControllersList(controllers: List<MediaController>) {
+    /**
+     * Returns true if updating controllers already pushed an updated state via [onStateUpdated] or [noActiveMedia].
+     */
+    private fun updateControllersList(controllers: List<MediaController>): Boolean {
         val preferred = selectBestController(controllers)
 
         if (preferred == null) {
@@ -134,12 +140,13 @@ class MediaStateManager(
                 activeMediaController = null
                 currentState = null
                 noActiveMedia()
+                return true
             }
-            return
+            return false
         }
 
         val sameSession = preferred.sessionToken == activeMediaController?.sessionToken
-        if (!sameSession) {
+        return if (!sameSession) {
             activeMediaController?.unregisterCallback(mediaControllerCallback)
             activeMediaController = preferred
             preferred.registerCallback(mediaControllerCallback, mainHandler)
@@ -158,9 +165,9 @@ class MediaStateManager(
             isAppEnabled(ctrl.packageName) &&
                 st != PlaybackState.STATE_NONE &&
                 st != PlaybackState.STATE_STOPPED &&
+                st != PlaybackState.STATE_ERROR &&
                 ctrl.metadata != null
         }
-        // Do NOT fall back to disabled apps — let noActiveMedia() clear QS monitoring and art cache!
         if (enabled.isEmpty()) return null
 
         enabled.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }?.let { return it }
@@ -181,15 +188,12 @@ class MediaStateManager(
 
         maybeUpdateMediaController()
 
-        if (action == ACTION_OPEN_MEDIA_OUTPUT) {
-            launchMediaOutputDialog()
-            return
-        }
-
         val controller = activeMediaController ?: return
         val controls = controller.transportControls
         val beforeStateCode = controller.playbackState?.state ?: PlaybackState.STATE_NONE
         val beforeTrack = currentState?.trackKey
+        val beforePos = currentState?.basePosition ?: 0L
+        val beforeUpdateTime = currentState?.lastPositionUpdateTime ?: 0L
 
         val fallbackKeyCode: Int? = when (action) {
             ACTION_PLAY_PAUSE -> {
@@ -213,11 +217,11 @@ class MediaStateManager(
             }
             ACTION_REWIND -> {
                 controls.rewind()
-                KeyEvent.KEYCODE_MEDIA_REWIND
+                null
             }
             ACTION_FAST_FORWARD -> {
                 controls.fastForward()
-                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+                null
             }
             else -> null
         }
@@ -231,10 +235,14 @@ class MediaStateManager(
                 if (active.sessionToken != expectedToken) return@Runnable
                 val nowState = active.playbackState?.state ?: PlaybackState.STATE_NONE
                 if (MusicState.isTransientPlaybackState(nowState)) return@Runnable
-                val nowTrack = currentState?.trackKey
+                val latest = currentState
                 val unchanged = when (action) {
                     ACTION_PLAY_PAUSE -> nowState == beforeStateCode
-                    ACTION_SKIP_TO_NEXT, ACTION_SKIP_TO_PREVIOUS -> nowTrack == beforeTrack
+                    ACTION_SKIP_TO_NEXT, ACTION_SKIP_TO_PREVIOUS ->
+                        latest != null &&
+                            latest.trackKey == beforeTrack &&
+                            latest.lastPositionUpdateTime == beforeUpdateTime &&
+                            latest.basePosition == beforePos
                     else -> false
                 }
                 if (unchanged) {
@@ -255,30 +263,11 @@ class MediaStateManager(
         audioManager.dispatchMediaKeyEvent(up)
     }
 
-    private fun launchMediaOutputDialog() {
-        val activePkg = activeMediaController?.packageName ?: context.packageName
-        val token = activeMediaController?.sessionToken
-
-        try {
-            val intent = Intent(context, OutputSwitcherActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                putExtra(OutputSwitcherActivity.EXTRA_TARGET_PACKAGE, activePkg)
-                if (token != null) {
-                    putExtra(OutputSwitcherActivity.EXTRA_MEDIA_TOKEN, token)
-                }
-            }
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            logger.e("Trampoline OutputSwitcherActivity launch failed, using fallback broadcast", e)
-            sendSystemUiOutputBroadcast(context, activePkg, token)
-        }
-    }
-
     private fun handleControllerUpdate(
         metadataOverride: MediaMetadata? = null,
         stateOverride: PlaybackState? = null,
         forcePush: Boolean = false
-    ) {
+    ): Boolean {
         val newState = getUpdatedMusicState(metadata = metadataOverride, state = stateOverride)
 
         if (newState == null) {
@@ -286,12 +275,13 @@ class MediaStateManager(
                 logger.info("Media became inactive/stopped, clearing state")
                 currentState = null
                 noActiveMedia()
+                return true
             }
-            return
+            return false
         }
 
         if (!forcePush && newState.isRoutineHeartbeatOf(currentState)) {
-            return
+            return false
         }
 
         if (forcePush || newState != currentState) {
@@ -303,7 +293,9 @@ class MediaStateManager(
             }
             currentState = newState
             onStateUpdated(newState)
+            return true
         }
+        return false
     }
 
     companion object {
@@ -312,7 +304,6 @@ class MediaStateManager(
         const val ACTION_SKIP_TO_PREVIOUS = "com.ross.livemedia.ACTION_SKIP_TO_PREVIOUS"
         const val ACTION_REWIND = "com.ross.livemedia.ACTION_REWIND"
         const val ACTION_FAST_FORWARD = "com.ross.livemedia.ACTION_FAST_FORWARD"
-        const val ACTION_OPEN_MEDIA_OUTPUT = "com.ross.livemedia.ACTION_OPEN_MEDIA_OUTPUT"
 
         const val REQUEST_CODE_PLAY_PAUSE = 100
         const val REQUEST_CODE_NEXT = 101
@@ -330,7 +321,7 @@ class MediaStateManager(
         fun sendSystemUiOutputBroadcast(
             context: Context,
             packageName: String,
-            token: android.media.session.MediaSession.Token?
+            token: MediaSession.Token?
         ) {
             val broadcastIntent = Intent(ACTION_SYSTEMUI_MEDIA_OUTPUT).apply {
                 setPackage(PACKAGE_SYSTEMUI)

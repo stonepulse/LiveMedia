@@ -37,7 +37,6 @@
     <string name="settings_title">LiveMedia</string>
     <string name="status_ready_title">Live Updates активны</string>
     <string name="status_ready_subtitle">Включите любой плеер, чтобы увидеть островок</string>
-    <string name="status_missing_promoted">Право на Live Updates выключено — нажмите, чтобы включить</string>
     <string name="preview_label">Превью в реальном времени</string>
     <string name="preview_track_title">Starlight Echoes</string>
     <string name="preview_artist">Frost*</string>
@@ -74,14 +73,14 @@
     <string name="style_label_metric">Метрики</string>
     <string name="style_label_compact">Компакт</string>
     <string name="style_hint_progress">Шкала Material 3 Expressive с вертикальным ползунком и акцентом из обложки.</string>
-    <string name="style_hint_metric">Структурированные живые таймеры Android 17/18 (Прошло, Осталось, Длина) с паузой.</string>
+    <string name="style_hint_metric">Структурированные живые таймеры Android 17+ (Прошло, Осталось, Длина) с паузой.</string>
     <string name="style_hint_compact">Минималистичный классический вид без ProgressStyle и MetricStyle.</string>
 
     <!-- Card Elements -->
     <string name="setting_show_album_art">Обложка альбома</string>
     <string name="setting_show_album_art_desc">Показывать кэшированную обложку трека на карточке.</string>
     <string name="setting_dynamic_color">Динамический цвет из обложки</string>
-    <string name="setting_dynamic_color_desc">Подкрашивать островок и прогресс-бар в акцентный цвет трека.</string>
+    <string name="setting_dynamic_color_desc">Подкрашивать значок плеера, прогресс-бар и таймер карточки в акцентный цвет трека.</string>
     <string name="setting_show_progress">Шкала прогресса</string>
     <string name="setting_show_progress_desc">Отображать полосу воспроизведения трека.</string>
     <string name="setting_show_progress_disabled_metric">В режиме «Метрики» заменена живыми таймерами.</string>
@@ -112,7 +111,7 @@
     <string name="setting_hide_on_other_live_update">Уступать другим Live Updates</string>
     <string name="setting_hide_on_other_live_update_desc">Скрывать при активной навигации, доставке или таймере.</string>
     <string name="setting_show_on_aod">Показывать на AOD и экране блокировки</string>
-    <string name="setting_show_on_aod_desc">Не удалять при выключении экрана (для Always-On Display в Android 18).</string>
+    <string name="setting_show_on_aod_desc">Не удалять при выключении экрана для работы на Always-On Display.</string>
     <string name="setting_hide_on_qs">Скрывать при открытии шторки</string>
     <string name="setting_hide_on_qs_desc">Не дублировать системный плеер в быстрых настройках.</string>
 
@@ -123,7 +122,7 @@
     <string name="theme_system">Системная</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
-    <string name="version_footer">LiveMedia Next • v%1$s</string>
+    <string name="version_footer">%1$s • v%2$s</string>
 
     <!-- Permission Onboarding -->
     <string name="permissions_header_title">Настройка LiveMedia</string>
@@ -144,7 +143,6 @@
     <string name="permission_accessibility_desc">Опционально: скрывает карточку при открытии быстрых настроек.</string>
     <string name="permission_accessibility_button">Включить</string>
     <string name="permission_skip_button">Продолжить без него</string>
-    <string name="permission_all_granted">Всё готово!</string>
 
     <!-- App Selection Screen -->
     <string name="app_selection_title">Медиаплееры</string>

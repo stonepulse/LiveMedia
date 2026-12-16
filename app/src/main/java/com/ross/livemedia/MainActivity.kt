@@ -115,14 +115,12 @@ class MainActivity : ComponentActivity() {
                     when (currentScreen) {
                         "settings" -> SettingsScreen(
                             storageHelper = storageHelper,
-                            hasPromotedNotificationPermission = uiState.hasPromotedNotificationPermission,
                             hasAccessibilityPermission = uiState.hasAccessibilityPermission,
                             appThemeMode = appThemeMode,
                             onAppThemeModeChange = { newMode ->
                                 storageHelper.appThemeMode = newMode
                                 appThemeMode = newMode
                             },
-                            onOpenPromotedSettings = { openPromotedNotificationsSettings() },
                             onRequestAccessibilityPermission = {
                                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                             },

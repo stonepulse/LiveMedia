@@ -24,13 +24,15 @@ import com.ross.livemedia.storage.PillContent
 import com.ross.livemedia.storage.SettingsSnapshot
 import com.ross.livemedia.storage.StorageHelper
 import com.ross.livemedia.utils.Logger
-import com.ross.livemedia.utils.buildArtisAlbumTitle
+import com.ross.livemedia.utils.buildArtistAlbumTitle
 import com.ross.livemedia.utils.buildBaseBigTextStyle
 import com.ross.livemedia.utils.buildNativeMetricStyle
 import com.ross.livemedia.utils.buildNativeProgressStyle
 import com.ross.livemedia.utils.combineProviderAndTimestamp
+import com.ross.livemedia.utils.createDirectOutputSwitcherAction
 import com.ross.livemedia.utils.createNativeMediaAction
 import com.ross.livemedia.utils.getAppName
+import com.ross.livemedia.utils.needsTickerScroll
 import com.ross.livemedia.utils.provideShortCriticalText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +44,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
@@ -66,6 +69,10 @@ class NotificationViewModel(
     private val storageHelper = StorageHelper(context)
     private val artCache = AlbumArtCache(context)
 
+    // Avoid repeated PackageManager IPC on every 1-5s notification refresh
+    private val appNameCache = ConcurrentHashMap<String, String>()
+    private val launchPendingIntentCache = ConcurrentHashMap<String, PendingIntent>()
+
     private lateinit var mediaStateManager: MediaStateManager
     private lateinit var lockScreenManager: LockScreenManager
     private lateinit var notificationUpdateScheduler: NotificationUpdateScheduler
@@ -78,22 +85,36 @@ class NotificationViewModel(
 
     private var lastTrackKey: String? = null
     private var trackStartElapsedMs: Long = 0L
-    private var lastEffectivelyPlaying: Boolean = false
 
     private var renderJob: Job? = null
     private var pauseHideJob: Job? = null
     private val renderGeneration = AtomicLong(0L)
 
-    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        // Ignore UI-only preferences so changing app theme never causes notification churn
+        if (key == StorageHelper.KEY_APP_THEME_MODE ||
+            key == StorageHelper.KEY_ACCESSIBILITY_PERMISSION_SKIPPED
+        ) {
+            return@OnSharedPreferenceChangeListener
+        }
+
         syncQsDetectorActivation()
         cachedOtherLiveUpdateActive = if (storageHelper.hideNotificationOnOtherLiveUpdate) {
             hasOtherLiveUpdateNotification()
         } else {
             false
         }
-        mediaStateManager.maybeUpdateMediaController()
-        mediaStateManager.getUpdatedMusicState()?.let {
-            updateNotification(it, forceImmediate = true)
+
+        val controllerPushedUpdate = if (key == StorageHelper.KEY_DISABLED_PACKAGES) {
+            mediaStateManager.maybeUpdateMediaController()
+        } else {
+            false
+        }
+
+        if (!controllerPushedUpdate) {
+            mediaStateManager.getUpdatedMusicState()?.let {
+                updateNotification(it)
+            }
         }
     }
 
@@ -108,6 +129,8 @@ class NotificationViewModel(
         lockScreenManager = LockScreenManager(
             context = context,
             deviceLocked = {
+                // Synchronously reset local QS flag before async Flow dispatch so AOD update never races
+                isQsOpen = false
                 QSStateProvider.updateQsState(false)
                 if (!storageHelper.showOnAod) {
                     logger.info("Device locked & showOnAod=false: cancelling notification")
@@ -115,14 +138,14 @@ class NotificationViewModel(
                 } else {
                     notificationUpdateScheduler.stop()
                     mediaStateManager.getUpdatedMusicState()?.let {
-                        updateNotification(it, forceImmediate = true)
+                        updateNotification(it)
                     }
                 }
             },
             deviceUnlocked = {
                 logger.info("Device unlocked: refreshing notification")
                 mediaStateManager.getUpdatedMusicState()?.let {
-                    updateNotification(it, forceImmediate = true)
+                    updateNotification(it)
                 }
             }
         )
@@ -132,13 +155,11 @@ class NotificationViewModel(
             isAppEnabled = { pkg -> storageHelper.isAppEnabled(pkg) },
             onStateUpdated = { state ->
                 syncQsDetectorActivation(hasActiveMedia = true)
-                updateNotification(state, forceImmediate = true)
+                updateNotification(state)
             },
             noActiveMedia = {
                 logger.info("No active media: clearing notification and artwork cache")
                 syncQsDetectorActivation(hasActiveMedia = false)
-                pauseHideJob?.cancel()
-                pauseHideJob = null
                 isPausedHidden = false
                 isNotificationDismissed = false
                 lastTrackKey = null
@@ -147,14 +168,13 @@ class NotificationViewModel(
             }
         )
 
+        // Next tick is always scheduled after async renderJob finishes, preventing HTTP art starvation
         notificationUpdateScheduler = NotificationUpdateScheduler {
             val state = mediaStateManager.getUpdatedMusicState()
-            if (state == null) {
-                null
-            } else {
-                updateNotification(state, forceImmediate = false)
-                computeNextRefreshDelayMs(state, storageHelper.readSnapshot())
+            if (state != null) {
+                updateNotification(state)
             }
+            null
         }
 
         storageHelper.registerListener(prefsListener)
@@ -169,7 +189,7 @@ class NotificationViewModel(
                     }
                 } else if (wasOpen) {
                     mediaStateManager.getUpdatedMusicState()?.let {
-                        updateNotification(it, forceImmediate = true)
+                        updateNotification(it)
                     }
                 }
             }
@@ -182,7 +202,7 @@ class NotificationViewModel(
         }
 
         mediaStateManager.start()
-        syncQsDetectorActivation(hasActiveMedia = mediaStateManager.getUpdatedMusicState() != null)
+        syncQsDetectorActivation(hasActiveMedia = mediaStateManager.hasActiveSession())
     }
 
     fun cleanup() {
@@ -190,12 +210,12 @@ class NotificationViewModel(
         if (!isInitialized) return
         isInitialized = false
         cancelAndStop()
-        pauseHideJob?.cancel()
-        pauseHideJob = null
         storageHelper.unregisterListener(prefsListener)
         lockScreenManager.cleanup()
         mediaStateManager.cleanup()
         artCache.clearAll()
+        appNameCache.clear()
+        launchPendingIntentCache.clear()
         QSStateProvider.setMonitoringNeeded(false)
         scope.cancel()
     }
@@ -207,21 +227,30 @@ class NotificationViewModel(
             notification.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true
 
         if (isMediaNotif) {
-            // Decode source smallIcon & extract PendingIntents off the Main thread
             scope.launch {
                 val actionsChanged = withContext(Dispatchers.IO) {
                     artCache.cacheSourceNotificationInfo(sbn)
                 }
-                mediaStateManager.maybeUpdateMediaController()
-                if (actionsChanged) {
+                val needsSessionCheck = actionsChanged || !mediaStateManager.hasActiveSession()
+                val pushed = if (needsSessionCheck) {
+                    mediaStateManager.maybeUpdateMediaController()
+                } else {
+                    false
+                }
+                if (actionsChanged && !pushed) {
                     mediaStateManager.getUpdatedMusicState()?.let { state ->
                         if (state.packageName == sbn.packageName) {
-                            updateNotification(state, forceImmediate = true)
+                            updateNotification(state)
                         }
                     }
                 }
             }
         }
+    }
+
+    fun onSourceNotificationRemoved(packageName: String) {
+        if (!isInitialized) return
+        artCache.clearPackageActions(packageName)
     }
 
     fun onTransportControlAction(action: String?) {
@@ -240,17 +269,20 @@ class NotificationViewModel(
             cachedOtherLiveUpdateActive = false
             return
         }
+        // Avoid activeNotifications Binder IPC when no media session is active
+        if (!mediaStateManager.hasActiveSession()) return
+
         val isOtherActive = hasOtherLiveUpdateNotification()
         if (isOtherActive != cachedOtherLiveUpdateActive) {
             cachedOtherLiveUpdateActive = isOtherActive
             mediaStateManager.getUpdatedMusicState()?.let {
-                updateNotification(it, forceImmediate = true)
+                updateNotification(it)
             }
         }
     }
 
     private fun syncQsDetectorActivation(
-        hasActiveMedia: Boolean = mediaStateManager.getUpdatedMusicState() != null
+        hasActiveMedia: Boolean = mediaStateManager.hasActiveSession()
     ) {
         QSStateProvider.setMonitoringNeeded(hasActiveMedia && storageHelper.hideNotificationOnQsOpen)
     }
@@ -259,11 +291,13 @@ class NotificationViewModel(
         renderGeneration.incrementAndGet()
         renderJob?.cancel()
         renderJob = null
+        pauseHideJob?.cancel()
+        pauseHideJob = null
         notificationUpdateScheduler.stop()
         onCancelNotification()
     }
 
-    private fun updateNotification(musicState: MusicState, forceImmediate: Boolean) {
+    private fun updateNotification(musicState: MusicState) {
         val prefs = storageHelper.readSnapshot()
         val effectivelyPlaying = musicState.isEffectivelyPlaying
 
@@ -280,6 +314,7 @@ class NotificationViewModel(
                             cancelAndStop()
                             return
                         }
+                        notificationUpdateScheduler.stop()
                         if (pauseHideJob == null || pauseHideJob?.isActive != true) {
                             pauseHideJob = scope.launch {
                                 delay(PAUSE_DEBOUNCE_MS)
@@ -330,17 +365,16 @@ class NotificationViewModel(
         }
 
         val nowElapsed = SystemClock.elapsedRealtime()
-        val justPaused = lastEffectivelyPlaying && !effectivelyPlaying
-        val wasShowingTime = prefs.pillContent != PillContent.TITLE
-        if (musicState.trackKey != lastTrackKey || (justPaused && wasShowingTime)) {
+        if (musicState.trackKey != lastTrackKey) {
             lastTrackKey = musicState.trackKey
             trackStartElapsedMs = nowElapsed
         }
-        lastEffectivelyPlaying = effectivelyPlaying
 
         val generation = renderGeneration.incrementAndGet()
         val elapsedSinceTrackStart = (nowElapsed - trackStartElapsedMs).coerceAtLeast(0L)
 
+        // Stop any pending timer before launching IO render so slow HTTP artwork is never starved
+        notificationUpdateScheduler.stop()
         renderJob?.cancel()
         renderJob = scope.launch {
             val notification = withContext(Dispatchers.IO) {
@@ -349,13 +383,11 @@ class NotificationViewModel(
             ensureActive()
             if (generation == renderGeneration.get()) {
                 onShowNotification(notification)
-                if (forceImmediate) {
-                    val nextDelay = computeNextRefreshDelayMs(musicState, prefs)
-                    if (nextDelay != null && nextDelay > 0L) {
-                        notificationUpdateScheduler.scheduleAfter(nextDelay)
-                    } else {
-                        notificationUpdateScheduler.stop()
-                    }
+                val nextDelay = computeNextRefreshDelayMs(musicState, prefs)
+                if (nextDelay != null && nextDelay > 0L) {
+                    notificationUpdateScheduler.scheduleAfter(nextDelay)
+                } else {
+                    notificationUpdateScheduler.stop()
                 }
             }
         }
@@ -384,7 +416,7 @@ class NotificationViewModel(
             consider(NON_UNIT_SPEED_UPDATE_MS)
         }
 
-        if (pillMode == PillContent.TITLE && prefs.isScrollEnabled) {
+        if (pillMode == PillContent.TITLE && prefs.isScrollEnabled && needsTickerScroll(state.title)) {
             consider(WORD_TICKER_INTERVAL_MS)
         }
 
@@ -403,6 +435,29 @@ class NotificationViewModel(
         return minDelay
     }
 
+    private fun resolveAppName(packageName: String): String {
+        return appNameCache.getOrPut(packageName) {
+            context.packageManager.getAppName(
+                packageName,
+                context.getString(R.string.unknown_app)
+            ).toString()
+        }
+    }
+
+    private fun resolveFallbackContentIntent(packageName: String): PendingIntent? {
+        launchPendingIntentCache[packageName]?.let { return it }
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return null
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val pi = PendingIntent.getActivity(
+            context,
+            packageName.hashCode(),
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        launchPendingIntentCache[packageName] = pi
+        return pi
+    }
+
     private fun buildNotification(
         musicState: MusicState,
         prefs: SettingsSnapshot,
@@ -414,23 +469,8 @@ class NotificationViewModel(
         val durationMs = musicState.duration
         val isNormalSpeed = abs(musicState.playbackSpeed - 1f) < 0.01f
 
-        val contentIntent: PendingIntent? = musicState.sessionActivity ?: run {
-            val launchIntent = context.packageManager.getLaunchIntentForPackage(musicState.packageName)
-            launchIntent?.let {
-                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                PendingIntent.getActivity(
-                    context,
-                    0,
-                    it,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-            }
-        }
-
-        val musicAppName = context.packageManager.getAppName(
-            musicState.packageName,
-            context.getString(R.string.unknown_app)
-        ).toString()
+        val contentIntent = musicState.sessionActivity ?: resolveFallbackContentIntent(musicState.packageName)
+        val musicAppName = resolveAppName(musicState.packageName)
 
         val cachedArtwork = if (prefs.showAlbumArt || prefs.useDynamicColor) {
             artCache.getOrLoadArtwork(musicState)
@@ -458,18 +498,22 @@ class NotificationViewModel(
 
         val pillMode = prefs.pillContent
         val useNativeMetricInChip = effectiveStyle == NotificationCardStyle.METRIC && Build.VERSION.SDK_INT >= 37
-        val shortCriticalText = provideShortCriticalText(
-            title = musicState.title,
-            positionMs = positionMs,
-            durationMs = durationMs,
-            isPlaying = musicState.isPlaying,
-            playbackSpeed = musicState.playbackSpeed,
-            pillContent = pillMode,
-            isScrollEnabled = prefs.isScrollEnabled,
-            elapsedSinceTrackStartMs = elapsedSinceTrackStartMs,
-            canUseNativeChronometer = true,
-            briefTitleDurationMs = BRIEF_TITLE_DURATION_MS,
-        )
+        val shortCriticalText = if (useNativeMetricInChip && pillMode != PillContent.TITLE && !musicState.isPlaying) {
+            null
+        } else {
+            provideShortCriticalText(
+                title = musicState.title,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                isPlaying = musicState.isPlaying,
+                playbackSpeed = musicState.playbackSpeed,
+                pillContent = pillMode,
+                isScrollEnabled = prefs.isScrollEnabled,
+                elapsedSinceTrackStartMs = elapsedSinceTrackStartMs,
+                canUseNativeChronometer = true,
+                briefTitleDurationMs = BRIEF_TITLE_DURATION_MS,
+            )
+        }
 
         val wantsNativeChronometer = shortCriticalText == null &&
             musicState.isPlaying &&
@@ -549,13 +593,19 @@ class NotificationViewModel(
             }
             NotificationCardStyle.METRIC -> {
                 if (Build.VERSION.SDK_INT >= 37) {
+                    val semanticStyle = if (prefs.useDynamicColor) {
+                        AlbumArtCache.mapAccentColorToSemanticStyle(accentColor)
+                    } else {
+                        Notification.SEMANTIC_STYLE_UNSPECIFIED
+                    }
                     builder.setStyle(
                         buildNativeMetricStyle(
                             context = context,
                             state = musicState,
                             positionMs = positionMs,
                             pillContent = pillMode,
-                            allowCriticalMetricInChip = shortCriticalText == null
+                            allowCriticalMetricInChip = shortCriticalText == null,
+                            criticalSemanticStyle = semanticStyle
                         )
                     )
                 } else {
@@ -579,7 +629,7 @@ class NotificationViewModel(
         }
 
         if (prefs.showArtistName || prefs.showAlbumName) {
-            val contentText = buildArtisAlbumTitle(
+            val contentText = buildArtistAlbumTitle(
                 showArtistName = prefs.showArtistName,
                 showAlbumName = prefs.showAlbumName,
                 musicState = musicState
@@ -610,14 +660,12 @@ class NotificationViewModel(
 
         if (prefs.replacePrevWithDeviceSwitcher) {
             builder.addAction(
-                createNativeMediaAction(
+                createDirectOutputSwitcherAction(
                     context = context,
-                    iconRes = R.drawable.ic_cast,
-                    title = context.getString(R.string.action_output),
-                    action = MediaStateManager.ACTION_OPEN_MEDIA_OUTPUT,
+                    targetPackage = state.packageName,
+                    sessionToken = state.sessionToken,
                     requestCode = MediaStateManager.REQUEST_CODE_MEDIA_OUTPUT,
-                    iconOnly = iconOnly,
-                    primaryEmphasis = false
+                    iconOnly = iconOnly
                 )
             )
         } else if (state.actions == 0L || state.supportsAction(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {

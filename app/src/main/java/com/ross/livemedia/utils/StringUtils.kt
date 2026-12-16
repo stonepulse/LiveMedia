@@ -9,8 +9,9 @@ import java.util.Locale
 
 private const val MAX_LENGTH = 70
 private const val PILL_MAX_GRAPHEMES = 7
+private val WHITESPACE_REGEX = Regex("\\s+")
 
-fun buildArtisAlbumTitle(
+fun buildArtistAlbumTitle(
     showArtistName: Boolean,
     showAlbumName: Boolean,
     musicState: MusicState
@@ -26,9 +27,11 @@ fun buildArtisAlbumTitle(
     if (showAlbum) parts.add(musicState.albumName)
 
     val result = parts.joinToString(" • ")
+    if (result.length <= MAX_LENGTH) return result
 
-    return if (result.length > MAX_LENGTH) {
-        takeGraphemes(result, MAX_LENGTH) + "…"
+    val clusters = splitGraphemes(result)
+    return if (clusters.size > MAX_LENGTH) {
+        clusters.take(MAX_LENGTH).joinToString("") + "…"
     } else {
         result
     }
@@ -86,10 +89,10 @@ fun splitGraphemes(text: String): List<String> {
     return clusters
 }
 
-fun takeGraphemes(text: String, maxCount: Int): String {
-    val clusters = splitGraphemes(text)
-    if (clusters.size <= maxCount) return text
-    return clusters.take(maxCount).joinToString("")
+fun needsTickerScroll(title: String): Boolean {
+    val cleaned = title.trim()
+    if (cleaned.length <= PILL_MAX_GRAPHEMES) return false
+    return splitGraphemes(cleaned).size > PILL_MAX_GRAPHEMES
 }
 
 /**
@@ -110,7 +113,6 @@ fun provideShortCriticalText(
 ): String? {
     val trimmedTitle = title.trim()
 
-    // Live streams have no finite remaining time
     val hasValidDuration = durationMs > 0L
     val nativeChronoEligible = isPlaying && canUseNativeChronometer && kotlin.math.abs(playbackSpeed - 1f) < 0.01f
 
@@ -119,12 +121,11 @@ fun provideShortCriticalText(
             if (!isPlaying) {
                 return formatStaticPillTitle(trimmedTitle)
             }
-            // Show brief title for 3.5s on track change, then hand over to native zero-wakeup Chronometer
             if (elapsedSinceTrackStartMs < briefTitleDurationMs) {
                 return formatStaticPillTitle(trimmedTitle)
             }
             return if (nativeChronoEligible) {
-                null // System renders native Chronometer / MetricStyle TimeDifference!
+                null
             } else {
                 formatTime(positionMs)
             }
@@ -155,8 +156,7 @@ fun formatStaticPillTitle(title: String): String {
 }
 
 /**
- * Replaces jerky 2-FPS per-character slicing with clean, grapheme-safe phrase/word paging
- * every 1.6s to minimize SystemUI inflation churn and horizontal chip jitter.
+ * Clean, grapheme-safe phrase/word paging every 1.6s to minimize SystemUI inflation churn.
  */
 fun provideWordTickerText(title: String, elapsedMs: Long): String {
     val cleaned = title.trim()
@@ -172,7 +172,7 @@ fun provideWordTickerText(title: String, elapsedMs: Long): String {
 }
 
 private fun buildTickerPages(text: String, maxGraphemes: Int): List<String> {
-    val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val words = text.split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
     val pages = mutableListOf<String>()
     val current = StringBuilder()
     var currentLen = 0

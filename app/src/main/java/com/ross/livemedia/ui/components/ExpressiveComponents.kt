@@ -388,6 +388,10 @@ fun LivePreviewHeroCard(
     )
     val onAccentColor = if (accentColor.luminance() > 0.5f) Color(0xFF0A193D) else Color.White
 
+    // Android 16-18 renders the status bar Live Update chip in a neutral translucent system surface
+    val chipContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val chipContentColor = MaterialTheme.colorScheme.onSurface
+
     val chipLabel = when (snapshot.pillContent) {
         PillContent.TITLE_THEN_CHRONO ->
             if (previewPlaying) "${stringResource(R.string.preview_chip_title)} → 1:42"
@@ -437,8 +441,8 @@ fun LivePreviewHeroCard(
                     )
                     Surface(
                         shape = CircleShape,
-                        color = accentColor,
-                        contentColor = onAccentColor
+                        color = chipContainerColor,
+                        contentColor = chipContentColor
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -448,7 +452,7 @@ fun LivePreviewHeroCard(
                             Icon(
                                 painter = painterResource(R.drawable.qobuz_com),
                                 contentDescription = null,
-                                tint = onAccentColor,
+                                tint = chipContentColor,
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
@@ -477,8 +481,7 @@ fun LivePreviewHeroCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(14.dp)
                 ) {
                     // Header row (app icon + provider + timestamp)
                     Row(
@@ -511,6 +514,8 @@ fun LivePreviewHeroCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     // Title + subtitle + optional album art
                     Row(
@@ -569,68 +574,78 @@ fun LivePreviewHeroCard(
                     }
 
                     // Dynamic middle body: ProgressStyle vs MetricStyle vs Compact
-                    AnimatedContent(
-                        targetState = Triple(
-                            snapshot.notificationStyle,
-                            snapshot.showProgress,
-                            previewPlaying
-                        ),
-                        label = "previewStyle"
-                    ) { (style, showProgress, isPlaying) ->
-                        when (style) {
-                            NotificationCardStyle.PROGRESS -> {
-                                if (showProgress) {
-                                    PreviewProgressBar(accentColor = accentColor, progress = 0.42f)
-                                }
-                            }
-                            NotificationCardStyle.METRIC -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    PreviewMetricChip(
-                                        value = "1:42",
-                                        label = if (isPlaying) {
-                                            stringResource(R.string.metric_elapsed)
-                                        } else {
-                                            stringResource(R.string.metric_paused)
-                                        },
-                                        highlight = true,
-                                        accentColor = accentColor,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    PreviewMetricChip(
-                                        value = "-2:38",
-                                        label = stringResource(R.string.metric_remaining),
-                                        highlight = false,
-                                        accentColor = accentColor,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    PreviewMetricChip(
-                                        value = "4:20",
-                                        label = stringResource(R.string.metric_duration),
-                                        highlight = false,
-                                        accentColor = accentColor,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                            NotificationCardStyle.COMPACT -> {
-                                if (showProgress) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(4.dp)
-                                            .clip(CircleShape)
-                                            .background(accentColor.copy(alpha = 0.2f))
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(0.42f)
-                                                .fillMaxHeight()
-                                                .clip(CircleShape)
-                                                .background(accentColor)
-                                        )
+                    val hasBodyContent = snapshot.notificationStyle == NotificationCardStyle.METRIC || snapshot.showProgress
+                    AnimatedVisibility(
+                        visible = hasBodyContent,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Column {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            AnimatedContent(
+                                targetState = Triple(
+                                    snapshot.notificationStyle,
+                                    snapshot.showProgress,
+                                    previewPlaying
+                                ),
+                                label = "previewStyle"
+                            ) { (style, showProgress, isPlaying) ->
+                                when (style) {
+                                    NotificationCardStyle.PROGRESS -> {
+                                        if (showProgress) {
+                                            PreviewProgressBar(accentColor = accentColor, progress = 0.42f)
+                                        }
+                                    }
+                                    NotificationCardStyle.METRIC -> {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            PreviewMetricChip(
+                                                value = "1:42",
+                                                label = if (isPlaying) {
+                                                    stringResource(R.string.metric_elapsed)
+                                                } else {
+                                                    stringResource(R.string.metric_paused)
+                                                },
+                                                highlight = true,
+                                                accentColor = accentColor,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            PreviewMetricChip(
+                                                value = "-2:38",
+                                                label = stringResource(R.string.metric_remaining),
+                                                highlight = false,
+                                                accentColor = accentColor,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            PreviewMetricChip(
+                                                value = "4:20",
+                                                label = stringResource(R.string.metric_duration),
+                                                highlight = false,
+                                                accentColor = accentColor,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                    NotificationCardStyle.COMPACT -> {
+                                        if (showProgress) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(4.dp)
+                                                    .clip(CircleShape)
+                                                    .background(accentColor.copy(alpha = 0.2f))
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth(0.42f)
+                                                        .fillMaxHeight()
+                                                        .clip(CircleShape)
+                                                        .background(accentColor)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -643,88 +658,91 @@ fun LivePreviewHeroCard(
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically()
                     ) {
-                        if (snapshot.useIconOnlyActions) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                PreviewIconPill(
-                                    iconRes = if (snapshot.replacePrevWithDeviceSwitcher) {
-                                        R.drawable.ic_cast
-                                    } else {
-                                        R.drawable.ic_skip_previous_rounded
-                                    },
-                                    contentDesc = if (snapshot.replacePrevWithDeviceSwitcher) {
-                                        stringResource(R.string.action_output)
-                                    } else {
-                                        stringResource(R.string.action_previous)
-                                    },
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    onClick = {},
-                                    modifier = Modifier.weight(1f)
-                                )
-                                PreviewIconPill(
-                                    iconRes = if (previewPlaying) {
-                                        R.drawable.ic_pause_rounded
-                                    } else {
-                                        R.drawable.ic_play_rounded
-                                    },
-                                    contentDesc = if (previewPlaying) {
-                                        stringResource(R.string.action_pause)
-                                    } else {
-                                        stringResource(R.string.action_play)
-                                    },
-                                    containerColor = accentColor,
-                                    contentColor = onAccentColor,
-                                    onClick = { previewPlaying = !previewPlaying },
-                                    modifier = Modifier.weight(1.35f)
-                                )
-                                PreviewIconPill(
-                                    iconRes = R.drawable.ic_skip_next_rounded,
-                                    contentDesc = stringResource(R.string.action_next),
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    onClick = {},
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = if (snapshot.replacePrevWithDeviceSwitcher) {
-                                        stringResource(R.string.action_output)
-                                    } else {
-                                        stringResource(R.string.action_previous)
-                                    },
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = if (previewPlaying) {
-                                        stringResource(R.string.action_pause)
-                                    } else {
-                                        stringResource(R.string.action_play)
-                                    },
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = accentColor,
+                        Column {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            if (snapshot.useIconOnlyActions) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    PreviewIconPill(
+                                        iconRes = if (snapshot.replacePrevWithDeviceSwitcher) {
+                                            R.drawable.ic_cast
+                                        } else {
+                                            R.drawable.ic_skip_previous_rounded
+                                        },
+                                        contentDesc = if (snapshot.replacePrevWithDeviceSwitcher) {
+                                            stringResource(R.string.action_output)
+                                        } else {
+                                            stringResource(R.string.action_previous)
+                                        },
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        onClick = {},
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    PreviewIconPill(
+                                        iconRes = if (previewPlaying) {
+                                            R.drawable.ic_pause_rounded
+                                        } else {
+                                            R.drawable.ic_play_rounded
+                                        },
+                                        contentDesc = if (previewPlaying) {
+                                            stringResource(R.string.action_pause)
+                                        } else {
+                                            stringResource(R.string.action_play)
+                                        },
+                                        containerColor = accentColor,
+                                        contentColor = onAccentColor,
+                                        onClick = { previewPlaying = !previewPlaying },
+                                        modifier = Modifier.weight(1.35f)
+                                    )
+                                    PreviewIconPill(
+                                        iconRes = R.drawable.ic_skip_next_rounded,
+                                        contentDesc = stringResource(R.string.action_next),
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        onClick = {},
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            } else {
+                                Row(
                                     modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable { previewPlaying = !previewPlaying }
-                                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.action_next),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                        .fillMaxWidth()
+                                        .padding(top = 2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (snapshot.replacePrevWithDeviceSwitcher) {
+                                            stringResource(R.string.action_output)
+                                        } else {
+                                            stringResource(R.string.action_previous)
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = if (previewPlaying) {
+                                            stringResource(R.string.action_pause)
+                                        } else {
+                                            stringResource(R.string.action_play)
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = accentColor,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable { previewPlaying = !previewPlaying }
+                                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.action_next),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }

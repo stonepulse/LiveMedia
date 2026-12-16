@@ -2,6 +2,7 @@ package com.ross.livemedia.ui.screen
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,7 +71,7 @@ fun AppSelectionScreen(
     BackHandler(onBack = onBack)
 
     LaunchedEffect(Unit) {
-        viewModel.ensureLoaded()
+        viewModel.refresh()
     }
 
     val apps by viewModel.uiState.collectAsState()
@@ -147,25 +149,26 @@ fun AppSelectionScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChip(
                     selected = filterMode == AppFilterMode.MEDIA_ONLY,
                     onClick = { viewModel.onFilterChanged(AppFilterMode.MEDIA_ONLY) },
-                    label = { Text(stringResource(R.string.app_filter_media)) },
+                    label = { Text(stringResource(R.string.app_filter_media), maxLines = 1) },
                     shape = CircleShape
                 )
                 FilterChip(
                     selected = filterMode == AppFilterMode.ALL,
                     onClick = { viewModel.onFilterChanged(AppFilterMode.ALL) },
-                    label = { Text(stringResource(R.string.app_filter_all)) },
+                    label = { Text(stringResource(R.string.app_filter_all), maxLines = 1) },
                     shape = CircleShape
                 )
                 FilterChip(
                     selected = filterMode == AppFilterMode.ENABLED,
                     onClick = { viewModel.onFilterChanged(AppFilterMode.ENABLED) },
-                    label = { Text(stringResource(R.string.app_filter_enabled)) },
+                    label = { Text(stringResource(R.string.app_filter_enabled), maxLines = 1) },
                     shape = CircleShape
                 )
             }

@@ -1,11 +1,11 @@
 package com.ross.livemedia.ui.screen
 
+import android.content.SharedPreferences
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,9 +32,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,16 +68,32 @@ import com.ross.livemedia.ui.components.expressiveItemShape
 @Composable
 fun SettingsScreen(
     storageHelper: StorageHelper,
-    hasPromotedNotificationPermission: Boolean,
     hasAccessibilityPermission: Boolean,
     appThemeMode: AppThemeMode,
     onAppThemeModeChange: (AppThemeMode) -> Unit,
-    onOpenPromotedSettings: () -> Unit,
     onRequestAccessibilityPermission: () -> Unit,
     onNavigateToAppSelection: () -> Unit
 ) {
     var snapshot by remember { mutableStateOf(storageHelper.readSnapshot()) }
+    var pendingEnableHideOnQs by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
+    DisposableEffect(storageHelper) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            snapshot = storageHelper.readSnapshot()
+        }
+        storageHelper.registerListener(listener)
+        onDispose { storageHelper.unregisterListener(listener) }
+    }
+
+    // Automatically complete enabling "Hide when shade opens" right after granting Accessibility
+    LaunchedEffect(hasAccessibilityPermission) {
+        if (hasAccessibilityPermission && pendingEnableHideOnQs) {
+            pendingEnableHideOnQs = false
+            storageHelper.hideNotificationOnQsOpen = true
+            snapshot = storageHelper.readSnapshot()
+        }
+    }
 
     fun update(block: StorageHelper.() -> Unit) {
         storageHelper.block()
@@ -117,10 +136,7 @@ fun SettingsScreen(
             // 0. Status Banner + Real-Time Live Preview Hero
             item(key = "status_hero") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatusBannerCard(
-                        isPromotedGranted = hasPromotedNotificationPermission,
-                        onFixPromoted = onOpenPromotedSettings
-                    )
+                    StatusBannerCard()
                     LivePreviewHeroCard(snapshot = snapshot)
                 }
             }
@@ -131,7 +147,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.section_status_bar_pill),
                     subtitle = stringResource(R.string.section_status_bar_pill_sub)
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column {
                     ExpressiveRadioRow(
                         title = stringResource(R.string.pill_option_title_then_chrono),
                         subtitle = stringResource(R.string.pill_option_title_then_chrono_desc),
@@ -140,6 +156,7 @@ fun SettingsScreen(
                         onClick = { update { pillContent = PillContent.TITLE_THEN_CHRONO } },
                         position = ExpressiveItemPosition.TOP
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     ExpressiveRadioRow(
                         title = stringResource(R.string.pill_option_elapsed),
                         subtitle = stringResource(R.string.pill_option_elapsed_desc),
@@ -147,6 +164,7 @@ fun SettingsScreen(
                         onClick = { update { pillContent = PillContent.ELAPSED } },
                         position = ExpressiveItemPosition.MIDDLE
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     ExpressiveRadioRow(
                         title = stringResource(R.string.pill_option_remaining),
                         subtitle = stringResource(R.string.pill_option_remaining_desc),
@@ -154,6 +172,7 @@ fun SettingsScreen(
                         onClick = { update { pillContent = PillContent.REMAINING } },
                         position = ExpressiveItemPosition.MIDDLE
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     ExpressiveRadioRow(
                         title = stringResource(R.string.pill_option_title),
                         subtitle = stringResource(R.string.pill_option_title_desc),
@@ -170,13 +189,16 @@ fun SettingsScreen(
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically()
                     ) {
-                        ExpressiveSwitchRow(
-                            title = stringResource(R.string.setting_scroll_text),
-                            subtitle = stringResource(R.string.setting_scroll_text_desc),
-                            checked = snapshot.isScrollEnabled,
-                            onCheckedChange = { checked -> update { isScrollEnabled = checked } },
-                            position = ExpressiveItemPosition.BOTTOM
-                        )
+                        Column {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            ExpressiveSwitchRow(
+                                title = stringResource(R.string.setting_scroll_text),
+                                subtitle = stringResource(R.string.setting_scroll_text_desc),
+                                checked = snapshot.isScrollEnabled,
+                                onCheckedChange = { checked -> update { isScrollEnabled = checked } },
+                                position = ExpressiveItemPosition.BOTTOM
+                            )
+                        }
                     }
                 }
             }
@@ -189,7 +211,6 @@ fun SettingsScreen(
                     badge = stringResource(R.string.badge_android_17)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    // Style Segmented Selector Card
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = expressiveItemShape(ExpressiveItemPosition.TOP),
@@ -300,7 +321,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.section_playback_controls),
                     subtitle = stringResource(R.string.section_playback_controls_sub)
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column {
                     ExpressiveSwitchRow(
                         title = stringResource(R.string.setting_show_action_buttons),
                         subtitle = stringResource(R.string.setting_show_action_buttons_desc),
@@ -317,7 +338,8 @@ fun SettingsScreen(
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically()
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column {
+                            Spacer(modifier = Modifier.height(2.dp))
                             ExpressiveSwitchRow(
                                 title = stringResource(R.string.setting_icon_only_actions),
                                 subtitle = stringResource(R.string.setting_icon_only_actions_desc),
@@ -325,6 +347,7 @@ fun SettingsScreen(
                                 onCheckedChange = { checked -> update { useIconOnlyActions = checked } },
                                 position = ExpressiveItemPosition.MIDDLE
                             )
+                            Spacer(modifier = Modifier.height(2.dp))
                             ExpressiveSwitchRow(
                                 title = stringResource(R.string.setting_replace_prev_with_device_switcher),
                                 subtitle = stringResource(R.string.setting_replace_prev_with_device_switcher_desc),
@@ -345,7 +368,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.section_smart_visibility),
                     subtitle = stringResource(R.string.section_smart_visibility_sub)
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column {
                     ExpressiveSwitchRow(
                         title = stringResource(R.string.setting_hide_on_pause),
                         subtitle = stringResource(R.string.setting_hide_on_pause_desc),
@@ -358,48 +381,52 @@ fun SettingsScreen(
                         enter = fadeIn() + expandVertically(),
                         exit = fadeOut() + shrinkVertically()
                     ) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = expressiveItemShape(ExpressiveItemPosition.MIDDLE),
-                            color = expressiveCardColor(),
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Column {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = expressiveItemShape(ExpressiveItemPosition.MIDDLE),
+                                color = expressiveCardColor(),
+                                contentColor = MaterialTheme.colorScheme.onSurface
                             ) {
-                                val options = listOf(
-                                    HideOnPauseOption.IMMEDIATELY to stringResource(R.string.setting_hide_on_pause_immediately),
-                                    HideOnPauseOption.ONE_MINUTE to stringResource(R.string.setting_hide_on_pause_1min)
-                                )
-                                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                                    options.forEachIndexed { index, (option, label) ->
-                                        SegmentedButton(
-                                            selected = snapshot.hideOnPauseOption == option,
-                                            onClick = { update { hideOnPauseOption = option } },
-                                            shape = SegmentedButtonDefaults.itemShape(
-                                                index = index,
-                                                count = options.size
-                                            )
-                                        ) {
-                                            Text(text = label, maxLines = 1)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    val options = listOf(
+                                        HideOnPauseOption.IMMEDIATELY to stringResource(R.string.setting_hide_on_pause_immediately),
+                                        HideOnPauseOption.ONE_MINUTE to stringResource(R.string.setting_hide_on_pause_1min)
+                                    )
+                                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                        options.forEachIndexed { index, (option, label) ->
+                                            SegmentedButton(
+                                                selected = snapshot.hideOnPauseOption == option,
+                                                onClick = { update { hideOnPauseOption = option } },
+                                                shape = SegmentedButtonDefaults.itemShape(
+                                                    index = index,
+                                                    count = options.size
+                                                )
+                                            ) {
+                                                Text(text = label, maxLines = 1)
+                                            }
                                         }
                                     }
+                                    Text(
+                                        text = if (snapshot.hideOnPauseOption == HideOnPauseOption.IMMEDIATELY) {
+                                            stringResource(R.string.setting_hide_on_pause_hint_imm)
+                                        } else {
+                                            stringResource(R.string.setting_hide_on_pause_hint_1min)
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
-                                Text(
-                                    text = if (snapshot.hideOnPauseOption == HideOnPauseOption.IMMEDIATELY) {
-                                        stringResource(R.string.setting_hide_on_pause_hint_imm)
-                                    } else {
-                                        stringResource(R.string.setting_hide_on_pause_hint_1min)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
                         }
                     }
+                    Spacer(modifier = Modifier.height(2.dp))
                     ExpressiveSwitchRow(
                         title = stringResource(R.string.setting_hide_on_other_live_update),
                         subtitle = stringResource(R.string.setting_hide_on_other_live_update_desc),
@@ -409,6 +436,7 @@ fun SettingsScreen(
                         },
                         position = ExpressiveItemPosition.MIDDLE
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     ExpressiveSwitchRow(
                         title = stringResource(R.string.setting_show_on_aod),
                         subtitle = stringResource(R.string.setting_show_on_aod_desc),
@@ -416,6 +444,7 @@ fun SettingsScreen(
                         onCheckedChange = { checked -> update { showOnAod = checked } },
                         position = ExpressiveItemPosition.MIDDLE
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     ExpressiveSwitchRow(
                         title = stringResource(R.string.setting_hide_on_qs),
                         subtitle = stringResource(R.string.setting_hide_on_qs_desc),
@@ -427,8 +456,10 @@ fun SettingsScreen(
                         checked = snapshot.hideNotificationOnQsOpen && hasAccessibilityPermission,
                         onCheckedChange = { checked ->
                             if (checked && !hasAccessibilityPermission) {
+                                pendingEnableHideOnQs = true
                                 onRequestAccessibilityPermission()
                             } else {
+                                pendingEnableHideOnQs = false
                                 update { hideNotificationOnQsOpen = checked }
                             }
                         },
@@ -508,7 +539,11 @@ fun SettingsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = stringResource(R.string.version_footer, BuildConfig.VERSION_NAME),
+                        text = stringResource(
+                            R.string.version_footer,
+                            stringResource(R.string.app_name),
+                            BuildConfig.VERSION_NAME
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -519,20 +554,9 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun StatusBannerCard(
-    isPromotedGranted: Boolean,
-    onFixPromoted: () -> Unit
-) {
-    val containerColor = if (isPromotedGranted) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.errorContainer
-    }
-    val contentColor = if (isPromotedGranted) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onErrorContainer
-    }
+private fun StatusBannerCard() {
+    val containerColor = MaterialTheme.colorScheme.primaryContainer
+    val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -543,9 +567,6 @@ private fun StatusBannerCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (!isPromotedGranted) Modifier.clickable(onClick = onFixPromoted) else Modifier
-                )
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -558,9 +579,7 @@ private fun StatusBannerCard(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        painter = painterResource(
-                            if (isPromotedGranted) R.drawable.ic_ui_check else R.drawable.ic_music_note_rounded
-                        ),
+                        painter = painterResource(R.drawable.ic_ui_check),
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
@@ -568,30 +587,14 @@ private fun StatusBannerCard(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isPromotedGranted) {
-                        stringResource(R.string.status_ready_title)
-                    } else {
-                        stringResource(R.string.permission_promoted_title)
-                    },
+                    text = stringResource(R.string.status_ready_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = contentColor
                 )
                 Text(
-                    text = if (isPromotedGranted) {
-                        stringResource(R.string.status_ready_subtitle)
-                    } else {
-                        stringResource(R.string.status_missing_promoted)
-                    },
+                    text = stringResource(R.string.status_ready_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = contentColor.copy(alpha = 0.86f)
-                )
-            }
-            if (!isPromotedGranted) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_ui_chevron_right),
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(20.dp)
                 )
             }
         }

@@ -86,9 +86,13 @@ class MediaNotificationListenerService : NotificationListenerService() {
         reason: Int
     ) {
         val vm = viewModel ?: return
-        if (sbn?.id == NOTIFICATION_ID && sbn.packageName == packageName) {
-            if (reason == REASON_CANCEL || reason == REASON_CANCEL_ALL) {
-                vm.onNotificationDismissed()
+        if (sbn != null) {
+            if (sbn.id == NOTIFICATION_ID && sbn.packageName == packageName) {
+                if (reason == REASON_CANCEL || reason == REASON_CANCEL_ALL) {
+                    vm.onNotificationDismissed()
+                }
+            } else if (sbn.packageName != packageName) {
+                vm.onSourceNotificationRemoved(sbn.packageName)
             }
         }
         vm.onAnyNotificationChanged()

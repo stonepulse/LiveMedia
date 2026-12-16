@@ -47,7 +47,6 @@ data class SettingsSnapshot(
     val isScrollEnabled: Boolean,
     val hideNotificationOnPause: Boolean,
     val hideOnPauseOption: HideOnPauseOption,
-    val appThemeMode: AppThemeMode,
     val disabledPackages: Set<String>,
 )
 
@@ -82,7 +81,6 @@ class StorageHelper(context: Context) {
         isScrollEnabled = isScrollEnabled,
         hideNotificationOnPause = hideNotificationOnPause,
         hideOnPauseOption = hideOnPauseOption,
-        appThemeMode = appThemeMode,
         disabledPackages = disabledPackages,
     )
 
@@ -205,7 +203,10 @@ class StorageHelper(context: Context) {
     }
 
     companion object {
-        private const val KEY_APP_THEME_MODE = "app_theme_mode"
+        internal const val KEY_APP_THEME_MODE = "app_theme_mode"
+        internal const val KEY_ACCESSIBILITY_PERMISSION_SKIPPED = "accessibility_permission_skipped"
+        internal const val KEY_DISABLED_PACKAGES = "disabled_packages"
+
         private const val KEY_NOTIFICATION_STYLE = "notification_card_style"
         private const val KEY_SHOW_ALBUM_ART = "show_album_art"
         private const val KEY_USE_DYNAMIC_COLOR = "use_dynamic_color"
@@ -220,12 +221,10 @@ class StorageHelper(context: Context) {
         private const val KEY_SHOW_ON_AOD = "show_on_aod"
         private const val KEY_HIDE_NOTIFICATION_ON_QS_OPEN = "hide_notification_on_qs_open"
         private const val KEY_HIDE_NOTIFICATION_ON_OTHER_LIVE_UPDATE = "hide_notification_on_other_live_update"
-        private const val KEY_ACCESSIBILITY_PERMISSION_SKIPPED = "accessibility_permission_skipped"
         private const val KEY_PILL_CONTENT = "pill_content"
         private const val KEY_SCROLL_ENABLED = "is_scroll_enabled"
         private const val KEY_HIDE_NOTIFICATION_ON_PAUSE = "hide_notification_on_pause"
         private const val KEY_HIDE_ON_PAUSE_OPTION = "hide_on_pause_option"
-        private const val KEY_DISABLED_PACKAGES = "disabled_packages"
         private const val DEFAULT_VALUE = true
     }
 }

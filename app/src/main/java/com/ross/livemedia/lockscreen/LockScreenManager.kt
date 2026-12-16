@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.PowerManager
 import com.ross.livemedia.utils.Logger
 
 private const val TAG = "LockScreenManager"
@@ -14,14 +15,20 @@ class LockScreenManager(
     private val deviceLocked: () -> Unit,
     private val deviceUnlocked: () -> Unit
 ) {
+    private val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+    private val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
     private val lockStateReceiver = LockStateReceiver()
     private val logger = Logger(TAG)
     private var isRegistered = false
+
+    @Volatile
+    private var isInteractive: Boolean = powerManager?.isInteractive ?: true
 
     init {
         logger.info("registerReceiver lockStateReceiver")
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }
         context.registerReceiver(lockStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -36,18 +43,28 @@ class LockScreenManager(
     }
 
     fun isScreenUnlocked(): Boolean {
-        val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        return !(keyguardManager?.isDeviceLocked ?: false)
+        val interactive = powerManager?.isInteractive ?: isInteractive
+        val locked = keyguardManager?.isDeviceLocked ?: false
+        return interactive && !locked
     }
 
     private inner class LockStateReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    isInteractive = false
                     logger.info("Screen OFF broadcast received")
                     deviceLocked()
                 }
+                Intent.ACTION_SCREEN_ON -> {
+                    isInteractive = true
+                    if (!(keyguardManager?.isDeviceLocked ?: false)) {
+                        logger.info("Screen ON without keyguard lock")
+                        deviceUnlocked()
+                    }
+                }
                 Intent.ACTION_USER_PRESENT -> {
+                    isInteractive = true
                     logger.info("User PRESENT broadcast received")
                     deviceUnlocked()
                 }

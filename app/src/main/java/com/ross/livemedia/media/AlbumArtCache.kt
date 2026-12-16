@@ -12,6 +12,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.service.notification.StatusBarNotification
 import android.util.LruCache
 import com.ross.livemedia.utils.Logger
@@ -55,7 +56,6 @@ class AlbumArtCache(private val context: Context) {
         val accent = scaledBitmap?.let { extractAccentColor(it) }
 
         val entry = CachedArtwork(bitmap = scaledBitmap, accentColor = accent)
-        // Only cache successfully decoded artwork so transient HTTP hiccups aren't stuck empty
         if (scaledBitmap != null || state.albumArtUri == null) {
             artworkCache.put(key, entry)
         }
@@ -82,7 +82,18 @@ class AlbumArtCache(private val context: Context) {
                     val size = SMALL_ICON_PX
                     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
                     val canvas = Canvas(bitmap)
-                    drawable.setBounds(0, 0, size, size)
+                    val iw = drawable.intrinsicWidth
+                    val ih = drawable.intrinsicHeight
+                    if (iw > 0 && ih > 0 && iw != ih) {
+                        val scale = minOf(size.toFloat() / iw, size.toFloat() / ih)
+                        val drawW = (iw * scale).toInt().coerceAtLeast(1)
+                        val drawH = (ih * scale).toInt().coerceAtLeast(1)
+                        val left = (size - drawW) / 2
+                        val top = (size - drawH) / 2
+                        drawable.setBounds(left, top, left + drawW, top + drawH)
+                    } else {
+                        drawable.setBounds(0, 0, size, size)
+                    }
                     drawable.colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
                     drawable.draw(canvas)
                     sourceSmallIconCache.put(packageName, Icon.createWithBitmap(bitmap))
@@ -95,6 +106,10 @@ class AlbumArtCache(private val context: Context) {
         val extractedActions = extractSourceMediaActions(notification)
         val previous = sourceActionsCache.put(packageName, extractedActions)
         return previous != extractedActions
+    }
+
+    fun clearPackageActions(packageName: String) {
+        sourceActionsCache.remove(packageName)
     }
 
     fun getSourceSmallIcon(packageName: String): Icon? = sourceSmallIconCache.get(packageName)
@@ -138,8 +153,7 @@ class AlbumArtCache(private val context: Context) {
             val pi = action.actionIntent ?: continue
             val semantic = action.semanticAction
             if (semantic == Notification.Action.SEMANTIC_ACTION_PLAY ||
-                semantic == Notification.Action.SEMANTIC_ACTION_PAUSE ||
-                semantic == Notification.Action.SEMANTIC_ACTION_STOP
+                semantic == Notification.Action.SEMANTIC_ACTION_PAUSE
             ) {
                 if (playPause == null) playPause = pi
                 continue
@@ -264,19 +278,31 @@ class AlbumArtCache(private val context: Context) {
 
     private fun downscaleBitmap(source: Bitmap, maxDim: Int): Bitmap {
         if (source.isRecycled) return source
-        val w = source.width
-        val h = source.height
+        // Hardware bitmaps cannot be drawn on a software Canvas or sampled via getPixels()
+        val softwareSource = if (source.config == Bitmap.Config.HARDWARE) {
+            source.copy(Bitmap.Config.ARGB_8888, false) ?: return source
+        } else {
+            source
+        }
+
+        val w = softwareSource.width
+        val h = softwareSource.height
         if (w <= maxDim && h <= maxDim) {
-            return if (source.config == Bitmap.Config.ARGB_8888) {
-                source
+            return if (softwareSource.config == Bitmap.Config.ARGB_8888) {
+                softwareSource
             } else {
-                source.copy(Bitmap.Config.ARGB_8888, false)
+                val converted = softwareSource.copy(Bitmap.Config.ARGB_8888, false)
+                if (softwareSource !== source) softwareSource.recycle()
+                converted
             }
         }
         val ratio = minOf(maxDim.toFloat() / w.coerceAtLeast(1), maxDim.toFloat() / h.coerceAtLeast(1))
         val targetW = (w * ratio).toInt().coerceAtLeast(1)
         val targetH = (h * ratio).toInt().coerceAtLeast(1)
-        val scaled = Bitmap.createScaledBitmap(source, targetW, targetH, true)
+        val scaled = Bitmap.createScaledBitmap(softwareSource, targetW, targetH, true)
+        if (softwareSource !== source && softwareSource !== scaled) {
+            softwareSource.recycle()
+        }
         return if (scaled.config != Bitmap.Config.ARGB_8888) {
             val converted = scaled.copy(Bitmap.Config.ARGB_8888, false)
             if (scaled !== source) scaled.recycle()
@@ -346,5 +372,25 @@ class AlbumArtCache(private val context: Context) {
         private const val MAX_ICON_ENTRIES = 16
         private const val MAX_FAILED_URIS = 64
         private const val MAX_DOWNLOAD_BYTES = 4 * 1024 * 1024 // 4 MB safety cap
+
+        /**
+         * Maps an extracted artwork accent color to the nearest Android 17+ (API 37)
+         * system semantic style (RED/DANGER, AMBER/CAUTION, GREEN/SAFE, BLUE/INFO).
+         */
+        fun mapAccentColorToSemanticStyle(color: Int?): Int {
+            if (Build.VERSION.SDK_INT < 37 || color == null) {
+                return Notification.SEMANTIC_STYLE_UNSPECIFIED
+            }
+            val hsv = FloatArray(3)
+            Color.colorToHSV(color, hsv)
+            if (hsv[1] < 0.15f) return Notification.SEMANTIC_STYLE_UNSPECIFIED
+            val hue = hsv[0]
+            return when {
+                hue >= 330f || hue < 22f -> Notification.SEMANTIC_STYLE_DANGER
+                hue < 75f -> Notification.SEMANTIC_STYLE_CAUTION
+                hue < 175f -> Notification.SEMANTIC_STYLE_SAFE
+                else -> Notification.SEMANTIC_STYLE_INFO
+            }
+        }
     }
 }

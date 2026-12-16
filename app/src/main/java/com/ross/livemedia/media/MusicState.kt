@@ -23,7 +23,6 @@ data class MusicState(
     val playbackSpeed: Float,
     val actions: Long,
     val packageName: String,
-    val mediaSessionActive: Boolean,
     val albumName: String,
     val sessionActivity: PendingIntent?,
     val sessionToken: MediaSession.Token?,
@@ -117,7 +116,6 @@ data class MusicState(
     }
 
     companion object {
-        const val EMPTY_TITLE = ""
         const val EMPTY_ALBUM = ""
         const val EMPTY_ARTIST = ""
 
@@ -155,7 +153,6 @@ data class MusicState(
                 playbackSpeed = playbackState.playbackSpeed.takeIf { it > 0f && it.isFinite() } ?: 1f,
                 actions = playbackState.actions,
                 packageName = packageName,
-                mediaSessionActive = true,
                 albumName = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM)
                     ?.takeIf { it.isNotBlank() }
                     ?: EMPTY_ALBUM,

@@ -11,11 +11,10 @@ android {
         applicationId = "com.ross.livemedia"
         minSdk = 36
         targetSdk = 37
-        versionCode = 300
-        versionName = "3.0-next"
+        versionCode = 310
+        versionName = "3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        vectorDrawables.useSupportLibrary = true
     }
 
     buildTypes {
@@ -59,5 +58,4 @@ dependencies {
     implementation(libs.androidx.compose.material3)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
-    testImplementation(libs.junit)
 }
