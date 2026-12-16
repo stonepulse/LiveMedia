@@ -196,8 +196,30 @@ fun SettingsScreen(
                                 subtitle = stringResource(R.string.setting_scroll_text_desc),
                                 checked = snapshot.isScrollEnabled,
                                 onCheckedChange = { checked -> update { isScrollEnabled = checked } },
-                                position = ExpressiveItemPosition.BOTTOM
+                                position = if (snapshot.isScrollEnabled) {
+                                    ExpressiveItemPosition.MIDDLE
+                                } else {
+                                    ExpressiveItemPosition.BOTTOM
+                                }
                             )
+                            AnimatedVisibility(
+                                visible = snapshot.isScrollEnabled,
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically()
+                            ) {
+                                Column {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    ExpressiveSwitchRow(
+                                        title = stringResource(R.string.setting_include_artist_in_pill),
+                                        subtitle = stringResource(R.string.setting_include_artist_in_pill_desc),
+                                        checked = snapshot.includeArtistInPill,
+                                        onCheckedChange = { checked ->
+                                            update { includeArtistInPill = checked }
+                                        },
+                                        position = ExpressiveItemPosition.BOTTOM
+                                    )
+                                }
+                            }
                         }
                     }
                 }

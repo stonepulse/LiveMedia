@@ -89,10 +89,22 @@ fun splitGraphemes(text: String): List<String> {
     return clusters
 }
 
-fun needsTickerScroll(title: String): Boolean {
-    val cleaned = title.trim()
-    if (cleaned.length <= PILL_MAX_GRAPHEMES) return false
-    return splitGraphemes(cleaned).size > PILL_MAX_GRAPHEMES
+private fun hasDistinctArtist(title: String, artist: String): Boolean {
+    val cleanArtist = artist.trim()
+    if (cleanArtist.isEmpty() || cleanArtist == EMPTY_ARTIST) return false
+    // Avoid duplicating artist when titles already include it (e.g. YouTube "Artist - Song")
+    return !title.contains(cleanArtist, ignoreCase = true)
+}
+
+fun needsTickerScroll(
+    title: String,
+    artist: String = EMPTY_ARTIST,
+    includeArtist: Boolean = false,
+): Boolean {
+    val cleanedTitle = title.trim()
+    if (includeArtist && hasDistinctArtist(cleanedTitle, artist)) return true
+    if (cleanedTitle.length <= PILL_MAX_GRAPHEMES) return false
+    return splitGraphemes(cleanedTitle).size > PILL_MAX_GRAPHEMES
 }
 
 /**
@@ -101,12 +113,14 @@ fun needsTickerScroll(title: String): Boolean {
  */
 fun provideShortCriticalText(
     title: String,
+    artist: String,
     positionMs: Long,
     durationMs: Long,
     isPlaying: Boolean,
     playbackSpeed: Float,
     pillContent: PillContent,
     isScrollEnabled: Boolean,
+    includeArtistInPill: Boolean,
     elapsedSinceTrackStartMs: Long,
     canUseNativeChronometer: Boolean,
     briefTitleDurationMs: Long = 3_500L,
@@ -142,7 +156,12 @@ fun provideShortCriticalText(
             if (!isScrollEnabled || !isPlaying) {
                 return formatStaticPillTitle(trimmedTitle)
             }
-            return provideWordTickerText(trimmedTitle, elapsedSinceTrackStartMs)
+            return provideWordTickerText(
+                title = trimmedTitle,
+                artist = artist,
+                includeArtist = includeArtistInPill,
+                elapsedMs = elapsedSinceTrackStartMs
+            )
         }
     }
 }
@@ -157,14 +176,27 @@ fun formatStaticPillTitle(title: String): String {
 
 /**
  * Clean, grapheme-safe phrase/word paging every 1.6s to minimize SystemUI inflation churn.
+ * When [includeArtist] is enabled, artist pages are sequenced cleanly before track title pages
+ * with a clean boundary so artist and track names never collide mid-chip.
  */
-fun provideWordTickerText(title: String, elapsedMs: Long): String {
-    val cleaned = title.trim()
-    val clusters = splitGraphemes(cleaned)
-    if (clusters.size <= PILL_MAX_GRAPHEMES) return cleaned
+fun provideWordTickerText(
+    title: String,
+    artist: String = EMPTY_ARTIST,
+    includeArtist: Boolean = false,
+    elapsedMs: Long,
+): String {
+    val cleanedTitle = title.trim()
+    val pages = mutableListOf<String>()
 
-    val pages = buildTickerPages(cleaned, PILL_MAX_GRAPHEMES)
-    if (pages.size <= 1) return pages.firstOrNull() ?: formatStaticPillTitle(cleaned)
+    if (includeArtist && hasDistinctArtist(cleanedTitle, artist)) {
+        pages.addAll(buildTickerPages(artist.trim(), PILL_MAX_GRAPHEMES))
+    }
+    if (cleanedTitle.isNotEmpty()) {
+        pages.addAll(buildTickerPages(cleanedTitle, PILL_MAX_GRAPHEMES))
+    }
+
+    if (pages.isEmpty()) return "♪"
+    if (pages.size == 1) return pages[0]
 
     val pageDurationMs = 1_600L
     val index = ((elapsedMs.coerceAtLeast(0L) / pageDurationMs) % pages.size).toInt()

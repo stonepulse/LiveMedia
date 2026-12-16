@@ -398,7 +398,12 @@ fun LivePreviewHeroCard(
             else stringResource(R.string.preview_chip_title)
         PillContent.ELAPSED -> if (previewPlaying) "1:42" else stringResource(R.string.preview_chip_title)
         PillContent.REMAINING -> if (previewPlaying) "-2:38" else stringResource(R.string.preview_chip_title)
-        PillContent.TITLE -> stringResource(R.string.preview_chip_title)
+        PillContent.TITLE ->
+            if (snapshot.isScrollEnabled && snapshot.includeArtistInPill) {
+                "${stringResource(R.string.preview_artist)} → ${stringResource(R.string.preview_chip_title)}"
+            } else {
+                stringResource(R.string.preview_chip_title)
+            }
     }
 
     val artistText = if (snapshot.showArtistName) stringResource(R.string.preview_artist) else ""

@@ -45,6 +45,7 @@ data class SettingsSnapshot(
     val hideNotificationOnOtherLiveUpdate: Boolean,
     val pillContent: PillContent,
     val isScrollEnabled: Boolean,
+    val includeArtistInPill: Boolean,
     val hideNotificationOnPause: Boolean,
     val hideOnPauseOption: HideOnPauseOption,
     val disabledPackages: Set<String>,
@@ -79,6 +80,7 @@ class StorageHelper(context: Context) {
         hideNotificationOnOtherLiveUpdate = hideNotificationOnOtherLiveUpdate,
         pillContent = pillContent,
         isScrollEnabled = isScrollEnabled,
+        includeArtistInPill = includeArtistInPill,
         hideNotificationOnPause = hideNotificationOnPause,
         hideOnPauseOption = hideOnPauseOption,
         disabledPackages = disabledPackages,
@@ -171,6 +173,10 @@ class StorageHelper(context: Context) {
         get() = preferences.getBoolean(KEY_SCROLL_ENABLED, false)
         set(value) = preferences.edit { putBoolean(KEY_SCROLL_ENABLED, value) }
 
+    var includeArtistInPill: Boolean
+        get() = preferences.getBoolean(KEY_INCLUDE_ARTIST_IN_PILL, false)
+        set(value) = preferences.edit { putBoolean(KEY_INCLUDE_ARTIST_IN_PILL, value) }
+
     var hideNotificationOnPause: Boolean
         get() = preferences.getBoolean(KEY_HIDE_NOTIFICATION_ON_PAUSE, false)
         set(value) = preferences.edit { putBoolean(KEY_HIDE_NOTIFICATION_ON_PAUSE, value) }
@@ -223,6 +229,7 @@ class StorageHelper(context: Context) {
         private const val KEY_HIDE_NOTIFICATION_ON_OTHER_LIVE_UPDATE = "hide_notification_on_other_live_update"
         private const val KEY_PILL_CONTENT = "pill_content"
         private const val KEY_SCROLL_ENABLED = "is_scroll_enabled"
+        private const val KEY_INCLUDE_ARTIST_IN_PILL = "include_artist_in_pill"
         private const val KEY_HIDE_NOTIFICATION_ON_PAUSE = "hide_notification_on_pause"
         private const val KEY_HIDE_ON_PAUSE_OPTION = "hide_on_pause_option"
         private const val DEFAULT_VALUE = true

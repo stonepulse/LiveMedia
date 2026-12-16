@@ -67,6 +67,8 @@
     <string name="pill_option_title_desc">Постоянно показывать название песни в островке.</string>
     <string name="setting_scroll_text">Прокрутка по словам</string>
     <string name="setting_scroll_text_desc">Мягко листает длинные названия по словам без разрыва эмодзи.</string>
+    <string name="setting_include_artist_in_pill">Добавлять исполнителя в чип</string>
+    <string name="setting_include_artist_in_pill_desc">Показывает имя исполнителя, затем слова названия композиции в островке.</string>
 
     <!-- Shade Card Styles -->
     <string name="style_label_progress">Прогресс</string>

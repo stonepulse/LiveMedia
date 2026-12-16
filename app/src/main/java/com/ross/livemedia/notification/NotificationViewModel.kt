@@ -51,6 +51,7 @@ import kotlin.math.abs
 private const val BRIEF_TITLE_DURATION_MS = 3_500L
 private const val WORD_TICKER_INTERVAL_MS = 1_600L
 private const val NON_UNIT_SPEED_UPDATE_MS = 1_000L
+private const val TIMESTAMP_REFRESH_MS = 2_000L
 private const val PROGRESS_MIN_REFRESH_MS = 4_000L
 private const val PROGRESS_MAX_REFRESH_MS = 8_000L
 private const val PAUSE_DEBOUNCE_MS = 350L
@@ -508,12 +509,15 @@ class NotificationViewModel(
             consider(NON_UNIT_SPEED_UPDATE_MS)
         }
 
-        if (pillMode == PillContent.TITLE && prefs.isScrollEnabled && needsTickerScroll(state.title)) {
+        if (pillMode == PillContent.TITLE &&
+            prefs.isScrollEnabled &&
+            needsTickerScroll(state.title, state.artist, prefs.includeArtistInPill)
+        ) {
             consider(WORD_TICKER_INTERVAL_MS)
         }
 
         if (prefs.showTimestamp) {
-            consider(NON_UNIT_SPEED_UPDATE_MS)
+            consider(TIMESTAMP_REFRESH_MS)
         }
 
         val showingProgressBar = prefs.showProgress &&
@@ -610,12 +614,14 @@ class NotificationViewModel(
         } else {
             provideShortCriticalText(
                 title = musicState.title,
+                artist = musicState.artist,
                 positionMs = positionMs,
                 durationMs = durationMs,
                 isPlaying = musicState.isPlaying,
                 playbackSpeed = musicState.playbackSpeed,
                 pillContent = pillMode,
                 isScrollEnabled = prefs.isScrollEnabled,
+                includeArtistInPill = prefs.includeArtistInPill,
                 elapsedSinceTrackStartMs = elapsedSinceTrackStartMs,
                 canUseNativeChronometer = true,
                 briefTitleDurationMs = BRIEF_TITLE_DURATION_MS,
@@ -777,6 +783,7 @@ class NotificationViewModel(
             append(prefs.useIconOnlyActions).append('|')
             append(prefs.replacePrevWithDeviceSwitcher).append('|')
             append(prefs.showOnAod).append('|')
+            append(prefs.includeArtistInPill).append('|')
             append(sourceActions?.hashCode() ?: 0)
         }
 

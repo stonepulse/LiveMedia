@@ -67,6 +67,8 @@
     <string name="pill_option_title_desc">Always show the track title inside the status bar chip.</string>
     <string name="setting_scroll_text">Word-by-word ticker</string>
     <string name="setting_scroll_text_desc">Cycles long titles cleanly by words without splitting emojis.</string>
+    <string name="setting_include_artist_in_pill">Include artist in ticker</string>
+    <string name="setting_include_artist_in_pill_desc">Cycles artist name followed by track title inside the status bar chip.</string>
 
     <!-- Shade Card Styles -->
     <string name="style_label_progress">Progress</string>
