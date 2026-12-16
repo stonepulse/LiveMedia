@@ -1,83 +1,160 @@
 <resources>
     <string name="app_name">LiveMedia</string>
-    <string name="accessibility_service_description">Detects Quick Settings events</string>
-    
-    <!-- Settings Screen -->
-    <string name="settings_title">Settings</string>
-    
-    <!-- Section Headers -->
-    <string name="section_notification_body">Notification Body</string>
-    <string name="section_status_bar_pill">Status Bar Pill</string>
-    
-    <!-- Notification Body Settings -->
-    <string name="setting_show_album_art">Show Album Art</string>
-    <string name="setting_show_album_art_desc">Display the album cover art in the notification.</string>
-    
-    <string name="setting_show_artist_name">Show Artist Name</string>
-    <string name="setting_show_artist_name_desc">Include the artist\'s name below the track title.</string>
-    
-    <string name="setting_show_album_name">Show Album Name</string>
-    <string name="setting_show_album_name_desc">Display the album name in the notification details.</string>
-    
-    <string name="setting_show_action_buttons">Show Action Buttons</string>
-    <string name="setting_show_action_buttons_desc">Include controls like Play/Pause, Next, and Previous.</string>
-    <string name="setting_replace_prev_with_device_switcher">Audio output button</string>
-    <string name="setting_replace_prev_with_device_switcher_desc">Replace previous track button with an Output button to open the device picker.</string>
+    <string name="notification_listener_label">LiveMedia Service</string>
+    <string name="accessibility_service_label">LiveMedia Shade Detector</string>
+    <string name="accessibility_service_description">Detects when Quick Settings or Notification Shade opens so LiveMedia can hide the duplicate card.</string>
+    <string name="channel_media_live_updates">Media Live Updates</string>
+    <string name="unknown_app">Media Player</string>
+    <string name="unknown_title">Now Playing</string>
+
+    <!-- Navigation & Generic -->
+    <string name="cd_back">Back</string>
+    <string name="cd_search">Search</string>
+    <string name="badge_recommended">Recommended</string>
+    <string name="badge_android_17">Android 17+</string>
+    <string name="badge_optional">Optional</string>
+    <string name="badge_granted">Active</string>
+    <string name="badge_accessibility">Accessibility</string>
+
+    <!-- Transport Actions -->
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_previous">Previous</string>
+    <string name="action_next">Next</string>
+    <string name="action_rewind">Rewind 10s</string>
+    <string name="action_fast_forward">Forward 30s</string>
     <string name="action_output">Output</string>
-    
-    <string name="setting_show_progress">Show Progress</string>
-    <string name="setting_show_progress_desc">Show song progress</string>
-    
-    <string name="setting_show_music_provider">Show Music provider app name</string>
-    <string name="setting_show_music_provider_desc">It will show what music app you\'re using (Spotify/YT Music, etc…)</string>
-    
-    <string name="setting_show_timestamp">Show timestamps</string>
-    <string name="setting_show_timestamp_desc">Show elapsed time and total duration on the player.</string>
-    
-    <string name="setting_hide_on_qs">Hide on Quick Settings</string>
-    <string name="setting_hide_on_qs_desc">Hide the media notification when Quick Settings or Notification Shade are opened. Accessibility permission is required.</string>
-    
-    <!-- Status Bar Pill Options -->
-    <string name="pill_option_title">Song Title</string>
-    <string name="pill_option_title_desc">Show the track title in the status bar pill</string>
-    <string name="setting_scroll_text">Scroll track title</string>
-    <string name="setting_scroll_text_desc">Animate the track title if it exceeds 7 characters</string>
-    
-    <string name="pill_option_elapsed">Elapsed Time</string>
-    <string name="pill_option_elapsed_desc">Show current playback position. The title will be shown anyway when music is on pause</string>
-    
-    <string name="pill_option_remaining">Remaining Time</string>
-    <string name="pill_option_remaining_desc">Show time left in the song. The title will be shown anyway when music is on pause</string>
-    
-    <!-- Permission Screen -->
-    <string name="permission_notification_listener_title">Notification Listener Permission Needed</string>
-    <string name="permission_notification_listener_desc">This app requires Notification Access to detect media playback and create a live update. Please grant permission in the system settings.</string>
-    <string name="permission_notification_listener_button">Grant Notification Listener Permission</string>
-    
-    <string name="permission_post_notification_title">Post Notification Permission Needed</string>
-    <string name="permission_post_notification_desc">This app requires permission to post notifications to show the media controls.</string>
-    <string name="permission_post_notification_button">Grant Post Notification Permission</string>
-    
-    <string name="permission_accessibility_title">Accessibility Permission Needed</string>
-    <string name="permission_accessibility_desc">This app requires Accessibility Access to detect when Quick Settings are opened. Please grant permission in the system settings.</string>
-    <string name="permission_accessibility_button">Grant Accessibility Permission</string>
-    <string name="permission_skip_button">Skip</string>
-    
-    <string name="permission_all_granted">All Permissions Granted!</string>
+
+    <!-- MetricStyle Labels -->
+    <string name="metric_elapsed">Elapsed</string>
+    <string name="metric_remaining">Left</string>
+    <string name="metric_duration">Length</string>
+    <string name="metric_speed">Speed</string>
+    <string name="metric_live">Live</string>
+    <string name="metric_paused">Paused</string>
+
+    <!-- Main Screen & Status Hero -->
+    <string name="settings_title">LiveMedia</string>
+    <string name="status_ready_title">Live Updates active</string>
+    <string name="status_ready_subtitle">Start any media player to see the live chip</string>
+    <string name="status_missing_promoted">Live Updates permission is off — tap to enable</string>
+    <string name="preview_label">Live preview</string>
+    <string name="preview_track_title">Starlight Echoes</string>
+    <string name="preview_artist">Frost*</string>
+    <string name="preview_album">Life In The Wires</string>
+    <string name="preview_provider">Qobuz</string>
+    <string name="preview_chip_title">Starli…</string>
+
+    <!-- Ranked Sections -->
+    <string name="section_status_bar_pill">Status Bar Chip</string>
+    <string name="section_status_bar_pill_sub">What appears inside the live pill in the status bar</string>
+    <string name="section_notification_style">Notification Shade Card</string>
+    <string name="section_notification_style_sub">Visual style and elements inside the expanded Live Update</string>
+    <string name="section_playback_controls">Playback Controls</string>
+    <string name="section_playback_controls_sub">Action buttons on the notification card</string>
+    <string name="section_smart_visibility">Smart Visibility</string>
+    <string name="section_smart_visibility_sub">Automatic hiding rules and lock screen behavior</string>
+    <string name="section_players_and_app">Players &amp; App</string>
+    <string name="section_players_and_app_sub">Enabled media apps and appearance</string>
+
+    <!-- Status Bar Chip Modes -->
+    <string name="pill_option_title_then_chrono">Title (3.5s) → Native timer</string>
+    <string name="pill_option_title_then_chrono_desc">Shows track title briefly on change, then switches to a zero-wakeup system chronometer.</string>
+    <string name="pill_option_elapsed">Elapsed time</string>
+    <string name="pill_option_elapsed_desc">System chronometer counting up with zero background wakeups.</string>
+    <string name="pill_option_remaining">Remaining time</string>
+    <string name="pill_option_remaining_desc">System countdown timer to track end. Shows title on pause.</string>
+    <string name="pill_option_title">Track title</string>
+    <string name="pill_option_title_desc">Always show the track title inside the status bar chip.</string>
+    <string name="setting_scroll_text">Word-by-word ticker</string>
+    <string name="setting_scroll_text_desc">Cycles long titles cleanly by words without splitting emojis.</string>
+
+    <!-- Shade Card Styles -->
+    <string name="style_label_progress">Progress</string>
+    <string name="style_label_metric">Metrics</string>
+    <string name="style_label_compact">Compact</string>
+    <string name="style_hint_progress">Material 3 Expressive progress track with vertical playhead thumb and artwork accent.</string>
+    <string name="style_hint_metric">Android 17/18 structured live timers (Elapsed, Left, Length) with native paused state.</string>
+    <string name="style_hint_compact">Minimal classic layout without ProgressStyle or MetricStyle.</string>
+
+    <!-- Card Elements -->
+    <string name="setting_show_album_art">Album art</string>
+    <string name="setting_show_album_art_desc">Show cached cover art on the notification card.</string>
+    <string name="setting_dynamic_color">Dynamic color from artwork</string>
+    <string name="setting_dynamic_color_desc">Tint the chip and progress bar using the dominant track color.</string>
+    <string name="setting_show_progress">Progress bar</string>
+    <string name="setting_show_progress_desc">Display playback progress track on the card.</string>
+    <string name="setting_show_progress_disabled_metric">Replaced by structured live timers in Metrics style.</string>
+    <string name="setting_show_artist_name">Artist name</string>
+    <string name="setting_show_artist_name_desc">Show artist below the track title.</string>
+    <string name="setting_show_album_name">Album name</string>
+    <string name="setting_show_album_name_desc">Append album name next to the artist.</string>
+    <string name="setting_show_music_provider">Player name</string>
+    <string name="setting_show_music_provider_desc">Show active player name in the card header.</string>
+    <string name="setting_show_timestamp">Header timecode</string>
+    <string name="setting_show_timestamp_desc">Show elapsed / total duration in the subtext header.</string>
+
+    <!-- Playback Controls -->
+    <string name="setting_show_action_buttons">Control buttons</string>
+    <string name="setting_show_action_buttons_desc">Show Play/Pause, Previous, Next, or Output controls.</string>
+    <string name="setting_icon_only_actions">M3 Expressive icon buttons</string>
+    <string name="setting_icon_only_actions_desc">Compact icon-only layout with highlighted primary Play/Pause.</string>
+    <string name="setting_replace_prev_with_device_switcher">Audio output button</string>
+    <string name="setting_replace_prev_with_device_switcher_desc">Replace Previous with the system audio output switcher.</string>
+
+    <!-- Smart Visibility -->
+    <string name="setting_hide_on_pause">Hide when paused</string>
+    <string name="setting_hide_on_pause_desc">Dismiss the Live Update automatically when playback pauses.</string>
+    <string name="setting_hide_on_pause_immediately">Immediately</string>
+    <string name="setting_hide_on_pause_1min">After 1 min</string>
+    <string name="setting_hide_on_pause_hint_imm">Protected with a 550 ms debounce so skipping tracks never flickers.</string>
+    <string name="setting_hide_on_pause_hint_1min">Keeps controls handy for 1 minute before hiding.</string>
+    <string name="setting_hide_on_other_live_update">Yield to other Live Updates</string>
+    <string name="setting_hide_on_other_live_update_desc">Step aside when navigation, delivery, or timer Live Updates are active.</string>
+    <string name="setting_show_on_aod">Keep on Lock Screen &amp; AOD</string>
+    <string name="setting_show_on_aod_desc">Keep active when screen turns off for Android 18 Always-On Display.</string>
+    <string name="setting_hide_on_qs">Hide when shade opens</string>
+    <string name="setting_hide_on_qs_desc">Avoid duplicating the native media player in Quick Settings.</string>
+
+    <!-- Players & App Theme -->
+    <string name="setting_app_selection">Media players</string>
+    <string name="setting_app_selection_desc">Choose which apps can trigger LiveMedia.</string>
+    <string name="setting_app_theme">App theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="version_footer">LiveMedia Next • v%1$s</string>
+
+    <!-- Permission Onboarding -->
+    <string name="permissions_header_title">Setup LiveMedia</string>
+    <string name="permissions_header_subtitle">Grant access so Android can display your live media chip and shade card.</string>
+    <string name="permission_notification_listener_title">Notification access</string>
+    <string name="permission_notification_listener_desc">Reads active media sessions, player icons, and trusted playback controls.</string>
+    <string name="permission_notification_listener_button">Grant access</string>
+
+    <string name="permission_post_notification_title">Post notifications</string>
+    <string name="permission_post_notification_desc">Required to publish the Live Update in the status bar and shade.</string>
+    <string name="permission_post_notification_button">Allow</string>
+
+    <string name="permission_promoted_title">Live Updates (Promoted)</string>
+    <string name="permission_promoted_desc">Allows Android to promote LiveMedia into the status bar chip.</string>
+    <string name="permission_promoted_button">Enable</string>
+
+    <string name="permission_accessibility_title">Shade &amp; QS detection</string>
+    <string name="permission_accessibility_desc">Optional: lets LiveMedia hide automatically when Quick Settings opens.</string>
+    <string name="permission_accessibility_button">Enable</string>
+    <string name="permission_skip_button">Continue without it</string>
+    <string name="permission_all_granted">All set!</string>
 
     <!-- App Selection Screen -->
-    <string name="section_app_selection">App Control</string>
-    <string name="setting_app_selection">Select Apps</string>
-    <string name="setting_app_selection_desc">Choose which apps Live Media should work with.</string>
-    <string name="app_selection_title">Select Apps</string>
-    <string name="app_selection_enable_all">Enable All</string>
-    <string name="app_selection_disable_all">Disable All</string>
-    <string name="setting_hide_on_pause">Hide on pause</string>
-    <string name="setting_hide_on_pause_desc">Automatically hide notification when playback is paused.</string>
-    <string name="setting_hide_on_pause_immediately">Hide immediately</string>
-    <string name="setting_hide_on_pause_immediately_desc">Dismiss notification as soon as playback is paused</string>
-    <string name="setting_hide_on_pause_1min">Hide in 1 min</string>
-    <string name="setting_hide_on_pause_1min_desc">Dismiss notification 1 minute after playback is paused</string>
-    <string name="setting_hide_on_other_live_update">Hide on other Live Update</string>
-    <string name="setting_hide_on_other_live_update_desc">Hide notification if another app has an active Live Update notification.</string>
+    <string name="app_selection_title">Media players</string>
+    <string name="app_selection_search_hint">Search apps…</string>
+    <string name="app_filter_media">Media apps</string>
+    <string name="app_filter_all">All apps</string>
+    <string name="app_filter_enabled">Enabled</string>
+    <string name="app_selection_enable_all">Enable shown</string>
+    <string name="app_selection_disable_all">Disable shown</string>
+    <string name="app_selection_empty">No matching apps found</string>
+    <string name="app_all_enabled">All enabled</string>
+    <string name="app_disabled_count">%1$d muted</string>
 </resources>

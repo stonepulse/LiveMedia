@@ -1,58 +1,81 @@
 package com.ross.livemedia.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.ross.livemedia.storage.AppThemeMode
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+private val FallbackDarkColorScheme = darkColorScheme(
+    primary = CobaltPrimaryDark,
+    onPrimary = CobaltOnPrimaryDark,
+    primaryContainer = CobaltPrimaryContainerDark,
+    onPrimaryContainer = CobaltOnPrimaryContainerDark,
+    secondary = CobaltSecondaryDark,
+    secondaryContainer = CobaltSecondaryContainerDark,
+    onSecondaryContainer = CobaltOnSecondaryContainerDark,
+    surface = CobaltSurfaceDark,
+    background = CobaltSurfaceDark,
+    surfaceContainerLow = CobaltSurfaceContainerLowDark,
+    surfaceContainer = CobaltSurfaceContainerDark,
+    surfaceContainerHigh = CobaltSurfaceContainerHighDark,
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
+private val FallbackLightColorScheme = lightColorScheme(
+    primary = CobaltPrimaryLight,
+    onPrimary = CobaltOnPrimaryLight,
+    primaryContainer = CobaltPrimaryContainerLight,
+    onPrimaryContainer = CobaltOnPrimaryContainerLight,
+    secondary = CobaltSecondaryLight,
+    secondaryContainer = CobaltSecondaryContainerLight,
+    onSecondaryContainer = CobaltOnSecondaryContainerLight,
+    surface = CobaltSurfaceLight,
+    background = CobaltSurfaceLight,
+    surfaceContainerLow = CobaltSurfaceContainerLowLight,
+    surfaceContainer = CobaltSurfaceContainerLight,
+    surfaceContainerHigh = CobaltSurfaceContainerHighLight,
+)
 
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+val ExpressiveShapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(22.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(34.dp)
 )
 
 @Composable
+fun shouldUseDarkTheme(themeMode: AppThemeMode): Boolean = when (themeMode) {
+    AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+    AppThemeMode.LIGHT -> false
+    AppThemeMode.DARK -> true
+}
+
+@Composable
 fun LiveMediaTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
+    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    val darkTheme = shouldUseDarkTheme(themeMode)
+    val context = LocalContext.current
+    val colorScheme = if (dynamicColor) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        if (darkTheme) FallbackDarkColorScheme else FallbackLightColorScheme
     }
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography,
+        typography = ExpressiveTypography,
+        shapes = ExpressiveShapes,
         content = content
     )
 }

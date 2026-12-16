@@ -1,127 +1,249 @@
 package com.ross.livemedia.ui.screen
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.ross.livemedia.R
+import com.ross.livemedia.ui.components.ExpressiveBadge
+import com.ross.livemedia.ui.components.ExpressiveItemPosition
+import com.ross.livemedia.ui.components.expressiveCanvasColor
+import com.ross.livemedia.ui.components.expressiveCardColor
+import com.ross.livemedia.ui.components.expressiveItemShape
 
 @Composable
 fun PermissionScreen(
     hasNotificationListenerPermission: Boolean,
     hasPostNotificationPermission: Boolean,
+    hasPromotedNotificationPermission: Boolean,
     hasAccessibilityPermission: Boolean,
     onGrantNotificationListenerPermissionClick: () -> Unit,
     onGrantPostNotificationPermissionClick: () -> Unit,
+    onGrantPromotedNotificationPermissionClick: () -> Unit,
     onGrantAccessibilityPermissionClick: () -> Unit,
     onSkipAccessibilityPermissionClick: () -> Unit
 ) {
-    Surface(
+    val allCoreGranted = hasNotificationListenerPermission &&
+        hasPostNotificationPermission &&
+        hasPromotedNotificationPermission
+
+    Scaffold(
         modifier = Modifier.fillMaxSize(),
-        color = Color(0xFF121212) // Dark background color
+        containerColor = expressiveCanvasColor()
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = innerPadding.calculateTopPadding() + 28.dp,
+                bottom = innerPadding.calculateBottomPadding() + 32.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            // Expressive Onboarding Header
+            item(key = "header") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(60.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_play_rounded),
+                                contentDescription = null,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = stringResource(R.string.permissions_header_title),
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.permissions_header_subtitle),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Required permissions segmented group
+            item(key = "required_permissions") {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    PermissionItemCard(
+                        title = stringResource(R.string.permission_notification_listener_title),
+                        description = stringResource(R.string.permission_notification_listener_desc),
+                        buttonLabel = stringResource(R.string.permission_notification_listener_button),
+                        isGranted = hasNotificationListenerPermission,
+                        position = ExpressiveItemPosition.TOP,
+                        onGrantClick = onGrantNotificationListenerPermissionClick
+                    )
+                    PermissionItemCard(
+                        title = stringResource(R.string.permission_post_notification_title),
+                        description = stringResource(R.string.permission_post_notification_desc),
+                        buttonLabel = stringResource(R.string.permission_post_notification_button),
+                        isGranted = hasPostNotificationPermission,
+                        position = ExpressiveItemPosition.MIDDLE,
+                        onGrantClick = onGrantPostNotificationPermissionClick
+                    )
+                    PermissionItemCard(
+                        title = stringResource(R.string.permission_promoted_title),
+                        description = stringResource(R.string.permission_promoted_desc),
+                        buttonLabel = stringResource(R.string.permission_promoted_button),
+                        isGranted = hasPromotedNotificationPermission,
+                        position = ExpressiveItemPosition.BOTTOM,
+                        onGrantClick = onGrantPromotedNotificationPermissionClick
+                    )
+                }
+            }
+
+            // Optional Accessibility card
+            item(key = "optional_accessibility") {
+                PermissionItemCard(
+                    title = stringResource(R.string.permission_accessibility_title),
+                    description = stringResource(R.string.permission_accessibility_desc),
+                    buttonLabel = stringResource(R.string.permission_accessibility_button),
+                    badgeText = stringResource(R.string.badge_optional),
+                    isGranted = hasAccessibilityPermission,
+                    position = ExpressiveItemPosition.SINGLE,
+                    onGrantClick = onGrantAccessibilityPermissionClick,
+                    secondaryAction = if (allCoreGranted && !hasAccessibilityPermission) {
+                        {
+                            FilledTonalButton(
+                                onClick = onSkipAccessibilityPermissionClick,
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(text = stringResource(R.string.permission_skip_button))
+                            }
+                        }
+                    } else {
+                        null
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionItemCard(
+    title: String,
+    description: String,
+    buttonLabel: String,
+    isGranted: Boolean,
+    position: ExpressiveItemPosition,
+    onGrantClick: () -> Unit,
+    badgeText: String? = null,
+    secondaryAction: (@Composable () -> Unit)? = null
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = expressiveItemShape(position),
+        color = expressiveCardColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            when {
-                // 1. Check Notification Listener Permission
-                !hasNotificationListenerPermission -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
-                        text = stringResource(R.string.permission_notification_listener_title),
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        textAlign = TextAlign.Center
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = stringResource(R.string.permission_notification_listener_desc),
-                        color = Color(0xFFCCCCCC),
-                        fontSize = 16.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(32.dp))
-                    Button(onClick = onGrantNotificationListenerPermissionClick) {
-                        Text(text = stringResource(R.string.permission_notification_listener_button))
+                    if (badgeText != null && !isGranted) {
+                        ExpressiveBadge(
+                            text = badgeText,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
                     }
                 }
-
-                // 2. Check Post Notification Permission
-                !hasPostNotificationPermission -> {
-                    Text(
-                        text = stringResource(R.string.permission_post_notification_title),
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = stringResource(R.string.permission_post_notification_desc),
-                        color = Color(0xFFCCCCCC),
-                        fontSize = 16.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(32.dp))
-                    Button(onClick = onGrantPostNotificationPermissionClick) {
-                        Text(text = stringResource(R.string.permission_post_notification_button))
+                if (isGranted) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_ui_check),
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.badge_granted),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                     }
                 }
+            }
 
-                // 3. Check Accessibility Permission
-                !hasAccessibilityPermission -> {
-                    Text(
-                        text = stringResource(R.string.permission_accessibility_title),
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = stringResource(R.string.permission_accessibility_desc),
-                        color = Color(0xFFCCCCCC),
-                        fontSize = 16.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(32.dp))
-                    Button(onClick = onGrantAccessibilityPermissionClick) {
-                        Text(text = stringResource(R.string.permission_accessibility_button))
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = stringResource(R.string.permission_skip_button),
-                        color = Color(0xFF888888),
-                        fontSize = 16.sp,
-                        modifier = Modifier.clickable { onSkipAccessibilityPermissionClick() }
-                    )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (!isGranted) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Button(
+                    onClick = onGrantClick,
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(text = buttonLabel)
                 }
-
-                else -> {
-                    // All permissions granted (or handled)
-                    Text(
-                        text = stringResource(R.string.permission_all_granted),
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        textAlign = TextAlign.Center
-                    )
+                if (secondaryAction != null) {
+                    secondaryAction()
                 }
             }
         }

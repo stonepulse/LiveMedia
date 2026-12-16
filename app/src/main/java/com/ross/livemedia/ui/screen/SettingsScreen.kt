@@ -7,501 +7,593 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.ross.livemedia.BuildConfig
 import com.ross.livemedia.R
+import com.ross.livemedia.storage.AppThemeMode
 import com.ross.livemedia.storage.HideOnPauseOption
+import com.ross.livemedia.storage.NotificationCardStyle
 import com.ross.livemedia.storage.PillContent
 import com.ross.livemedia.storage.StorageHelper
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import com.ross.livemedia.ui.components.ExpressiveItemPosition
+import com.ross.livemedia.ui.components.ExpressiveNavigationRow
+import com.ross.livemedia.ui.components.ExpressiveRadioRow
+import com.ross.livemedia.ui.components.ExpressiveSectionHeader
+import com.ross.livemedia.ui.components.ExpressiveSwitchRow
+import com.ross.livemedia.ui.components.LivePreviewHeroCard
+import com.ross.livemedia.ui.components.expressiveCanvasColor
+import com.ross.livemedia.ui.components.expressiveCardColor
+import com.ross.livemedia.ui.components.expressiveItemShape
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     storageHelper: StorageHelper,
+    hasPromotedNotificationPermission: Boolean,
     hasAccessibilityPermission: Boolean,
+    appThemeMode: AppThemeMode,
+    onAppThemeModeChange: (AppThemeMode) -> Unit,
+    onOpenPromotedSettings: () -> Unit,
     onRequestAccessibilityPermission: () -> Unit,
     onNavigateToAppSelection: () -> Unit
 ) {
-    val showAlbumArt = remember { mutableStateOf(storageHelper.showAlbumArt) }
-    val showArtistName = remember { mutableStateOf(storageHelper.showArtistName) }
-    val showAlbumName = remember { mutableStateOf(storageHelper.showAlbumName) }
-    val showActionButtons = remember { mutableStateOf(storageHelper.showActionButtons) }
-    val replacePrevWithDeviceSwitcher = remember { mutableStateOf(storageHelper.replacePrevWithDeviceSwitcher) }
-    val showProgress = remember { mutableStateOf(storageHelper.showProgress) }
-    val showMusicProvider = remember { mutableStateOf(storageHelper.showMusicProvider) }
-    val showTimestamp = remember { mutableStateOf(storageHelper.showTimestamp) }
-    val hideNotificationOnQsOpen =
-        remember { mutableStateOf(storageHelper.hideNotificationOnQsOpen) }
-    val pillContent = remember { mutableStateOf(storageHelper.pillContent) }
-    val isScrollEnabled = remember { mutableStateOf(storageHelper.isScrollEnabled) }
-    val hideNotificationOnPause = remember { mutableStateOf(storageHelper.hideNotificationOnPause) }
-    val hideOnPauseOption = remember { mutableStateOf(storageHelper.hideOnPauseOption) }
-    val hideNotificationOnOtherLiveUpdate =
-        remember { mutableStateOf(storageHelper.hideNotificationOnOtherLiveUpdate) }
+    var snapshot by remember { mutableStateOf(storageHelper.readSnapshot()) }
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Color(0xFF121212) // Dark background color
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = stringResource(R.string.settings_title),
-                color = Color.White,
-                fontSize = 28.sp,
-                style = MaterialTheme.typography.headlineLarge,
-                modifier = Modifier.padding(top = 24.dp, bottom = 24.dp)
-            )
+    fun update(block: StorageHelper.() -> Unit) {
+        storageHelper.block()
+        snapshot = storageHelper.readSnapshot()
+    }
 
-            SectionHeader(stringResource(R.string.section_notification_body))
+    val isMetricStyle = snapshot.notificationStyle == NotificationCardStyle.METRIC
+    val isTitlePill = snapshot.pillContent == PillContent.TITLE
 
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 0.dp),
-                thickness = 1.dp,
-                color = Color(0xFF333333)
-            )
-
-            SettingToggle(
-                label = stringResource(R.string.setting_show_album_art),
-                description = stringResource(R.string.setting_show_album_art_desc),
-                checkedState = showAlbumArt,
-                onCheckedChange = { storageHelper.showAlbumArt = it }
-            )
-
-            SettingToggle(
-                label = stringResource(R.string.setting_show_artist_name),
-                description = stringResource(R.string.setting_show_artist_name_desc),
-                checkedState = showArtistName,
-                onCheckedChange = { storageHelper.showArtistName = it }
-            )
-
-            SettingToggle(
-                label = stringResource(R.string.setting_show_album_name),
-                description = stringResource(R.string.setting_show_album_name_desc),
-                checkedState = showAlbumName,
-                onCheckedChange = { storageHelper.showAlbumName = it }
-            )
-
-            SettingToggle(
-                label = stringResource(R.string.setting_show_action_buttons),
-                description = stringResource(R.string.setting_show_action_buttons_desc),
-                checkedState = showActionButtons,
-                onCheckedChange = { storageHelper.showActionButtons = it }
-            )
-
-            AnimatedVisibility(
-                visible = showActionButtons.value,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                SettingToggle(
-                    label = stringResource(R.string.setting_replace_prev_with_device_switcher),
-                    description = stringResource(R.string.setting_replace_prev_with_device_switcher_desc),
-                    checkedState = replacePrevWithDeviceSwitcher,
-                    onCheckedChange = { storageHelper.replacePrevWithDeviceSwitcher = it }
+    Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = expressiveCanvasColor(),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.settings_title),
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = expressiveCanvasColor(),
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = innerPadding.calculateTopPadding() + 4.dp,
+                bottom = innerPadding.calculateBottomPadding() + 28.dp
+            )
+        ) {
+            // 0. Status Banner + Real-Time Live Preview Hero
+            item(key = "status_hero") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StatusBannerCard(
+                        isPromotedGranted = hasPromotedNotificationPermission,
+                        onFixPromoted = onOpenPromotedSettings
+                    )
+                    LivePreviewHeroCard(snapshot = snapshot)
+                }
             }
 
-            SettingToggle(
-                label = stringResource(R.string.setting_show_progress),
-                description = stringResource(R.string.setting_show_progress_desc),
-                checkedState = showProgress,
-                onCheckedChange = { storageHelper.showProgress = it }
-            )
-
-            SettingToggle(
-                label = stringResource(R.string.setting_show_music_provider),
-                description = stringResource(R.string.setting_show_music_provider_desc),
-                checkedState = showMusicProvider,
-                onCheckedChange = { storageHelper.showMusicProvider = it }
-            )
-
-            SettingToggle(
-                label = stringResource(R.string.setting_show_timestamp),
-                description = stringResource(R.string.setting_show_timestamp_desc),
-                checkedState = showTimestamp,
-                onCheckedChange = { storageHelper.showTimestamp = it }
-            )
-
-            SettingToggle(
-                label = stringResource(R.string.setting_hide_on_qs),
-                description = stringResource(R.string.setting_hide_on_qs_desc),
-                checkedState = hideNotificationOnQsOpen,
-                onCheckedChange = { isChecked ->
-                    if (isChecked && !hasAccessibilityPermission) {
-                        // Reset toggle to false until permission is granted
-                        hideNotificationOnQsOpen.value = false
-                        onRequestAccessibilityPermission()
-                    } else {
-                        hideNotificationOnQsOpen.value = isChecked
-                        storageHelper.hideNotificationOnQsOpen = isChecked
+            // 1. Status Bar Chip (highest priority daily interaction)
+            item(key = "section_pill") {
+                ExpressiveSectionHeader(
+                    title = stringResource(R.string.section_status_bar_pill),
+                    subtitle = stringResource(R.string.section_status_bar_pill_sub)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ExpressiveRadioRow(
+                        title = stringResource(R.string.pill_option_title_then_chrono),
+                        subtitle = stringResource(R.string.pill_option_title_then_chrono_desc),
+                        badge = stringResource(R.string.badge_recommended),
+                        selected = snapshot.pillContent == PillContent.TITLE_THEN_CHRONO,
+                        onClick = { update { pillContent = PillContent.TITLE_THEN_CHRONO } },
+                        position = ExpressiveItemPosition.TOP
+                    )
+                    ExpressiveRadioRow(
+                        title = stringResource(R.string.pill_option_elapsed),
+                        subtitle = stringResource(R.string.pill_option_elapsed_desc),
+                        selected = snapshot.pillContent == PillContent.ELAPSED,
+                        onClick = { update { pillContent = PillContent.ELAPSED } },
+                        position = ExpressiveItemPosition.MIDDLE
+                    )
+                    ExpressiveRadioRow(
+                        title = stringResource(R.string.pill_option_remaining),
+                        subtitle = stringResource(R.string.pill_option_remaining_desc),
+                        selected = snapshot.pillContent == PillContent.REMAINING,
+                        onClick = { update { pillContent = PillContent.REMAINING } },
+                        position = ExpressiveItemPosition.MIDDLE
+                    )
+                    ExpressiveRadioRow(
+                        title = stringResource(R.string.pill_option_title),
+                        subtitle = stringResource(R.string.pill_option_title_desc),
+                        selected = isTitlePill,
+                        onClick = { update { pillContent = PillContent.TITLE } },
+                        position = if (isTitlePill) {
+                            ExpressiveItemPosition.MIDDLE
+                        } else {
+                            ExpressiveItemPosition.BOTTOM
+                        }
+                    )
+                    AnimatedVisibility(
+                        visible = isTitlePill,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        ExpressiveSwitchRow(
+                            title = stringResource(R.string.setting_scroll_text),
+                            subtitle = stringResource(R.string.setting_scroll_text_desc),
+                            checked = snapshot.isScrollEnabled,
+                            onCheckedChange = { checked -> update { isScrollEnabled = checked } },
+                            position = ExpressiveItemPosition.BOTTOM
+                        )
                     }
                 }
-            )
+            }
 
-            SettingToggle(
-                label = stringResource(R.string.setting_hide_on_pause),
-                description = stringResource(R.string.setting_hide_on_pause_desc),
-                checkedState = hideNotificationOnPause,
-                onCheckedChange = { isChecked ->
-                    hideNotificationOnPause.value = isChecked
-                    storageHelper.hideNotificationOnPause = isChecked
-                },
-                showDivider = !hideNotificationOnPause.value
-            )
-
-            AnimatedVisibility(
-                visible = hideNotificationOnPause.value,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Column {
-                    SubOption(
-                        label = stringResource(R.string.setting_hide_on_pause_immediately),
-                        description = stringResource(R.string.setting_hide_on_pause_immediately_desc),
-                        selected = hideOnPauseOption.value == HideOnPauseOption.IMMEDIATELY,
-                        onClick = {
-                            hideOnPauseOption.value = HideOnPauseOption.IMMEDIATELY
-                            storageHelper.hideOnPauseOption = HideOnPauseOption.IMMEDIATELY
+            // 2. Notification Shade Card Style & Elements
+            item(key = "section_card_style") {
+                ExpressiveSectionHeader(
+                    title = stringResource(R.string.section_notification_style),
+                    subtitle = stringResource(R.string.section_notification_style_sub),
+                    badge = stringResource(R.string.badge_android_17)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    // Style Segmented Selector Card
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = expressiveItemShape(ExpressiveItemPosition.TOP),
+                        color = expressiveCardColor(),
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            val styles = listOf(
+                                NotificationCardStyle.PROGRESS to stringResource(R.string.style_label_progress),
+                                NotificationCardStyle.METRIC to stringResource(R.string.style_label_metric),
+                                NotificationCardStyle.COMPACT to stringResource(R.string.style_label_compact)
+                            )
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                styles.forEachIndexed { index, (style, label) ->
+                                    SegmentedButton(
+                                        selected = snapshot.notificationStyle == style,
+                                        onClick = { update { notificationStyle = style } },
+                                        shape = SegmentedButtonDefaults.itemShape(
+                                            index = index,
+                                            count = styles.size
+                                        )
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = when (snapshot.notificationStyle) {
+                                    NotificationCardStyle.PROGRESS -> stringResource(R.string.style_hint_progress)
+                                    NotificationCardStyle.METRIC -> stringResource(R.string.style_hint_metric)
+                                    NotificationCardStyle.COMPACT -> stringResource(R.string.style_hint_compact)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                    )
+                    }
 
-                    SubOption(
-                        label = stringResource(R.string.setting_hide_on_pause_1min),
-                        description = stringResource(R.string.setting_hide_on_pause_1min_desc),
-                        selected = hideOnPauseOption.value == HideOnPauseOption.ONE_MINUTE,
-                        onClick = {
-                            hideOnPauseOption.value = HideOnPauseOption.ONE_MINUTE
-                            storageHelper.hideOnPauseOption = HideOnPauseOption.ONE_MINUTE
-                        }
+                    ExpressiveSwitchRow(
+                        title = stringResource(R.string.setting_show_album_art),
+                        subtitle = stringResource(R.string.setting_show_album_art_desc),
+                        checked = snapshot.showAlbumArt,
+                        onCheckedChange = { checked -> update { showAlbumArt = checked } },
+                        position = ExpressiveItemPosition.MIDDLE
                     )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 0.dp),
-                        thickness = 1.dp,
-                        color = Color(0xFF333333)
+                    ExpressiveSwitchRow(
+                        title = stringResource(R.string.setting_dynamic_color),
+                        subtitle = stringResource(R.string.setting_dynamic_color_desc),
+                        checked = snapshot.useDynamicColor,
+                        onCheckedChange = { checked -> update { useDynamicColor = checked } },
+                        position = ExpressiveItemPosition.MIDDLE
+                    )
+                    ExpressiveSwitchRow(
+                        title = stringResource(R.string.setting_show_progress),
+                        subtitle = if (isMetricStyle) {
+                            stringResource(R.string.setting_show_progress_disabled_metric)
+                        } else {
+                            stringResource(R.string.setting_show_progress_desc)
+                        },
+                        checked = snapshot.showProgress && !isMetricStyle,
+                        onCheckedChange = { checked -> update { showProgress = checked } },
+                        enabled = !isMetricStyle,
+                        position = ExpressiveItemPosition.MIDDLE
+                    )
+                    ExpressiveSwitchRow(
+                        title = stringResource(R.string.setting_show_artist_name),
+                        subtitle = stringResource(R.string.setting_show_artist_name_desc),
+                        checked = snapshot.showArtistName,
+                        onCheckedChange = { checked -> update { showArtistName = checked } },
+                        position = ExpressiveItemPosition.MIDDLE
+                    )
+                    ExpressiveSwitchRow(
+                        title = stringResource(R.string.setting_show_album_name),
+                        subtitle = stringResource(R.string.setting_show_album_name_desc),
+                        checked = snapshot.showAlbumName,
+                        onCheckedChange = { checked -> update { showAlbumName = checked } },
+                        position = ExpressiveItemPosition.MIDDLE
+                    )
+                    ExpressiveSwitchRow(
+                        title = stringResource(R.string.setting_show_music_provider),
+                        subtitle = stringResource(R.string.setting_show_music_provider_desc),
+                        checked = snapshot.showMusicProvider,
+                        onCheckedChange = { checked -> update { showMusicProvider = checked } },
+                        position = ExpressiveItemPosition.MIDDLE
+                    )
+                    ExpressiveSwitchRow(
+                        title = stringResource(R.string.setting_show_timestamp),
+                        subtitle = stringResource(R.string.setting_show_timestamp_desc),
+                        checked = snapshot.showTimestamp,
+                        onCheckedChange = { checked -> update { showTimestamp = checked } },
+                        position = ExpressiveItemPosition.BOTTOM
                     )
                 }
             }
 
-            SettingToggle(
-                label = stringResource(R.string.setting_hide_on_other_live_update),
-                description = stringResource(R.string.setting_hide_on_other_live_update_desc),
-                checkedState = hideNotificationOnOtherLiveUpdate,
-                onCheckedChange = { isChecked ->
-                    hideNotificationOnOtherLiveUpdate.value = isChecked
-                    storageHelper.hideNotificationOnOtherLiveUpdate = isChecked
+            // 3. Playback Controls
+            item(key = "section_controls") {
+                ExpressiveSectionHeader(
+                    title = stringResource(R.string.section_playback_controls),
+                    subtitle = stringResource(R.string.section_playback_controls_sub)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ExpressiveSwitchRow(
+                        title = stringResource(R.string.setting_show_action_buttons),
+                        subtitle = stringResource(R.string.setting_show_action_buttons_desc),
+                        checked = snapshot.showActionButtons,
+                        onCheckedChange = { checked -> update { showActionButtons = checked } },
+                        position = if (snapshot.showActionButtons) {
+                            ExpressiveItemPosition.TOP
+                        } else {
+                            ExpressiveItemPosition.SINGLE
+                        }
+                    )
+                    AnimatedVisibility(
+                        visible = snapshot.showActionButtons,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            ExpressiveSwitchRow(
+                                title = stringResource(R.string.setting_icon_only_actions),
+                                subtitle = stringResource(R.string.setting_icon_only_actions_desc),
+                                checked = snapshot.useIconOnlyActions,
+                                onCheckedChange = { checked -> update { useIconOnlyActions = checked } },
+                                position = ExpressiveItemPosition.MIDDLE
+                            )
+                            ExpressiveSwitchRow(
+                                title = stringResource(R.string.setting_replace_prev_with_device_switcher),
+                                subtitle = stringResource(R.string.setting_replace_prev_with_device_switcher_desc),
+                                checked = snapshot.replacePrevWithDeviceSwitcher,
+                                onCheckedChange = { checked ->
+                                    update { replacePrevWithDeviceSwitcher = checked }
+                                },
+                                position = ExpressiveItemPosition.BOTTOM
+                            )
+                        }
+                    }
                 }
-            )
+            }
 
-            Spacer(modifier = Modifier.padding(top = 24.dp))
-            SectionHeader(stringResource(R.string.section_status_bar_pill))
-
-            PillContentOption(
-                label = stringResource(R.string.pill_option_title),
-                description = stringResource(R.string.pill_option_title_desc),
-                selected = pillContent.value == PillContent.TITLE,
-                onClick = {
-                    pillContent.value = PillContent.TITLE
-                    storageHelper.pillContent = PillContent.TITLE
+            // 4. Smart Visibility & Lock Screen Behavior
+            item(key = "section_visibility") {
+                ExpressiveSectionHeader(
+                    title = stringResource(R.string.section_smart_visibility),
+                    subtitle = stringResource(R.string.section_smart_visibility_sub)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ExpressiveSwitchRow(
+                        title = stringResource(R.string.setting_hide_on_pause),
+                        subtitle = stringResource(R.string.setting_hide_on_pause_desc),
+                        checked = snapshot.hideNotificationOnPause,
+                        onCheckedChange = { checked -> update { hideNotificationOnPause = checked } },
+                        position = ExpressiveItemPosition.TOP
+                    )
+                    AnimatedVisibility(
+                        visible = snapshot.hideNotificationOnPause,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = expressiveItemShape(ExpressiveItemPosition.MIDDLE),
+                            color = expressiveCardColor(),
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val options = listOf(
+                                    HideOnPauseOption.IMMEDIATELY to stringResource(R.string.setting_hide_on_pause_immediately),
+                                    HideOnPauseOption.ONE_MINUTE to stringResource(R.string.setting_hide_on_pause_1min)
+                                )
+                                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                    options.forEachIndexed { index, (option, label) ->
+                                        SegmentedButton(
+                                            selected = snapshot.hideOnPauseOption == option,
+                                            onClick = { update { hideOnPauseOption = option } },
+                                            shape = SegmentedButtonDefaults.itemShape(
+                                                index = index,
+                                                count = options.size
+                                            )
+                                        ) {
+                                            Text(text = label, maxLines = 1)
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = if (snapshot.hideOnPauseOption == HideOnPauseOption.IMMEDIATELY) {
+                                        stringResource(R.string.setting_hide_on_pause_hint_imm)
+                                    } else {
+                                        stringResource(R.string.setting_hide_on_pause_hint_1min)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                    ExpressiveSwitchRow(
+                        title = stringResource(R.string.setting_hide_on_other_live_update),
+                        subtitle = stringResource(R.string.setting_hide_on_other_live_update_desc),
+                        checked = snapshot.hideNotificationOnOtherLiveUpdate,
+                        onCheckedChange = { checked ->
+                            update { hideNotificationOnOtherLiveUpdate = checked }
+                        },
+                        position = ExpressiveItemPosition.MIDDLE
+                    )
+                    ExpressiveSwitchRow(
+                        title = stringResource(R.string.setting_show_on_aod),
+                        subtitle = stringResource(R.string.setting_show_on_aod_desc),
+                        checked = snapshot.showOnAod,
+                        onCheckedChange = { checked -> update { showOnAod = checked } },
+                        position = ExpressiveItemPosition.MIDDLE
+                    )
+                    ExpressiveSwitchRow(
+                        title = stringResource(R.string.setting_hide_on_qs),
+                        subtitle = stringResource(R.string.setting_hide_on_qs_desc),
+                        badge = if (!hasAccessibilityPermission) {
+                            stringResource(R.string.badge_accessibility)
+                        } else {
+                            null
+                        },
+                        checked = snapshot.hideNotificationOnQsOpen && hasAccessibilityPermission,
+                        onCheckedChange = { checked ->
+                            if (checked && !hasAccessibilityPermission) {
+                                onRequestAccessibilityPermission()
+                            } else {
+                                update { hideNotificationOnQsOpen = checked }
+                            }
+                        },
+                        position = ExpressiveItemPosition.BOTTOM
+                    )
                 }
-            )
+            }
 
-            SettingToggle(
-                label = stringResource(R.string.setting_scroll_text),
-                description = stringResource(R.string.setting_scroll_text_desc),
-                checkedState = isScrollEnabled,
-                onCheckedChange = { storageHelper.isScrollEnabled = it }
-            )
-
-            PillContentOption(
-                label = stringResource(R.string.pill_option_elapsed),
-                description = stringResource(R.string.pill_option_elapsed_desc),
-                selected = pillContent.value == PillContent.ELAPSED,
-                onClick = {
-                    pillContent.value = PillContent.ELAPSED
-                    storageHelper.pillContent = PillContent.ELAPSED
+            // 5. Players & App Theme
+            item(key = "section_players_app") {
+                ExpressiveSectionHeader(
+                    title = stringResource(R.string.section_players_and_app),
+                    subtitle = stringResource(R.string.section_players_and_app_sub)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    ExpressiveNavigationRow(
+                        title = stringResource(R.string.setting_app_selection),
+                        subtitle = stringResource(R.string.setting_app_selection_desc),
+                        trailingBadge = if (snapshot.disabledPackages.isEmpty()) {
+                            stringResource(R.string.app_all_enabled)
+                        } else {
+                            stringResource(R.string.app_disabled_count, snapshot.disabledPackages.size)
+                        },
+                        onClick = onNavigateToAppSelection,
+                        position = ExpressiveItemPosition.TOP
+                    )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = expressiveItemShape(ExpressiveItemPosition.BOTTOM),
+                        color = expressiveCardColor(),
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.setting_app_theme),
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            val modes = listOf(
+                                AppThemeMode.SYSTEM to stringResource(R.string.theme_system),
+                                AppThemeMode.LIGHT to stringResource(R.string.theme_light),
+                                AppThemeMode.DARK to stringResource(R.string.theme_dark)
+                            )
+                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                                modes.forEachIndexed { index, (mode, label) ->
+                                    SegmentedButton(
+                                        selected = appThemeMode == mode,
+                                        onClick = { onAppThemeModeChange(mode) },
+                                        shape = SegmentedButtonDefaults.itemShape(
+                                            index = index,
+                                            count = modes.size
+                                        )
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-            )
+            }
 
-            PillContentOption(
-                label = stringResource(R.string.pill_option_remaining),
-                description = stringResource(R.string.pill_option_remaining_desc),
-                selected = pillContent.value == PillContent.REMAINING,
-                onClick = {
-                    pillContent.value = PillContent.REMAINING
-                    storageHelper.pillContent = PillContent.REMAINING
-                }
-            )
-            Spacer(modifier = Modifier.padding(top = 24.dp))
-            SectionHeader(stringResource(R.string.section_app_selection))
-
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 0.dp),
-                thickness = 1.dp,
-                color = Color(0xFF333333)
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onNavigateToAppSelection)
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.Center
+            // Version footer
+            item(key = "footer") {
+                Spacer(modifier = Modifier.height(22.dp))
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = stringResource(R.string.setting_app_selection),
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Spacer(modifier = Modifier.padding(top = 2.dp))
-                    Text(
-                        text = stringResource(R.string.setting_app_selection_desc),
-                        color = Color(0xFFCCCCCC),
-                        fontSize = 14.sp,
-                        style = MaterialTheme.typography.bodySmall
+                        text = stringResource(R.string.version_footer, BuildConfig.VERSION_NAME),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Icon(
-                    imageVector = Icons.Default.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = Color(0xFF888888)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusBannerCard(
+    isPromotedGranted: Boolean,
+    onFixPromoted: () -> Unit
+) {
+    val containerColor = if (isPromotedGranted) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.errorContainer
+    }
+    val contentColor = if (isPromotedGranted) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onErrorContainer
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = containerColor,
+        contentColor = contentColor
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (!isPromotedGranted) Modifier.clickable(onClick = onFixPromoted) else Modifier
+                )
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = contentColor.copy(alpha = 0.14f),
+                contentColor = contentColor,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(
+                            if (isPromotedGranted) R.drawable.ic_ui_check else R.drawable.ic_music_note_rounded
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isPromotedGranted) {
+                        stringResource(R.string.status_ready_title)
+                    } else {
+                        stringResource(R.string.permission_promoted_title)
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = contentColor
+                )
+                Text(
+                    text = if (isPromotedGranted) {
+                        stringResource(R.string.status_ready_subtitle)
+                    } else {
+                        stringResource(R.string.status_missing_promoted)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = contentColor.copy(alpha = 0.86f)
                 )
             }
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 0.dp),
-                thickness = 1.dp,
-                color = Color(0xFF333333)
-            )
-
-            Spacer(modifier = Modifier.padding(top = 24.dp))
+            if (!isPromotedGranted) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_ui_chevron_right),
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
-    }
-}
-
-@Composable
-fun SettingToggle(
-    label: String,
-    description: String,
-    checkedState: MutableState<Boolean>,
-    onCheckedChange: (Boolean) -> Unit,
-    showDivider: Boolean = true
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = label,
-                color = Color.White,
-                fontSize = 18.sp,
-                style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(modifier = Modifier.padding(top = 2.dp))
-            Text(
-                text = description,
-                color = Color(0xFFCCCCCC),
-                fontSize = 14.sp,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-
-        Switch(
-            checked = checkedState.value,
-            onCheckedChange = {
-                checkedState.value = it
-                onCheckedChange(it)
-            },
-            thumbContent = if (checkedState.value) {
-                {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                    )
-                }
-            } else {
-                null
-            },
-            modifier = Modifier.padding(start = 16.dp)
-        )
-    }
-
-    if (showDivider) {
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = 0.dp),
-            thickness = 1.dp,
-            color = Color(0xFF333333)
-        )
-    }
-}
-
-@Composable
-fun SubOption(
-    label: String,
-    description: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 0.dp),
-        thickness = 1.dp,
-        color = Color(0xFF333333)
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 0.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = label,
-                color = Color.White,
-                fontSize = 16.sp,
-                style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(modifier = Modifier.padding(top = 2.dp))
-            Text(
-                text = description,
-                color = Color(0xFFCCCCCC),
-                fontSize = 14.sp,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-
-        RadioButton(
-            selected = selected,
-            onClick = onClick,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = Color.White,
-                unselectedColor = Color(0xFF666666)
-            )
-        )
-    }
-}
-
-@Composable
-fun SectionHeader(title: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp)
-    ) {
-        Text(
-            text = title.uppercase(),
-            color = Color(0xFF888888),
-            fontSize = 12.sp,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(bottom = 4.dp)
-        )
-//        HorizontalDivider(color = Color(0xFF333333), thickness = 1.dp)
-    }
-}
-
-@Composable
-fun PillContentOption(
-    label: String,
-    description: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 0.dp),
-        thickness = 1.dp,
-        color = Color(0xFF333333)
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = label,
-                color = Color.White,
-                fontSize = 18.sp,
-                style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(modifier = Modifier.padding(top = 2.dp))
-            Text(
-                text = description,
-                color = Color(0xFFCCCCCC),
-                fontSize = 14.sp,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-
-        RadioButton(
-            selected = selected,
-            onClick = onClick,
-            colors = RadioButtonDefaults.colors(
-                selectedColor = Color.White,
-                unselectedColor = Color(0xFF666666)
-            )
-        )
     }
 }

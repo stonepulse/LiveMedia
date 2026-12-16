@@ -1,144 +1,260 @@
 package com.ross.livemedia.ui.screen
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.graphics.drawable.toBitmap
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ross.livemedia.R
-import com.ross.livemedia.data.repository.AppInfo
-import com.ross.livemedia.data.repository.AppRepository
-import com.ross.livemedia.storage.StorageHelper
 import com.ross.livemedia.allowed_apps.AllowedAppsViewModel
+import com.ross.livemedia.allowed_apps.AppFilterMode
+import com.ross.livemedia.data.repository.AppInfo
+import com.ross.livemedia.ui.components.ExpressiveItemPosition
+import com.ross.livemedia.ui.components.expressiveCanvasColor
+import com.ross.livemedia.ui.components.expressiveCardColor
+import com.ross.livemedia.ui.components.expressiveItemShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSelectionScreen(
+    viewModel: AllowedAppsViewModel,
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
-    val viewModel: AllowedAppsViewModel = viewModel(
-        factory = object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                val repository = AppRepository(context, StorageHelper(context))
-                return AllowedAppsViewModel(repository) as T
-            }
-        }
-    )
+    BackHandler(onBack = onBack)
 
-    val apps = viewModel.uiState.collectAsState().value
-    val isLoading = viewModel.isLoading.collectAsState().value
-    val searchQuery = viewModel.searchQuery.collectAsState().value
+    LaunchedEffect(Unit) {
+        viewModel.ensureLoaded()
+    }
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = Color(0xFF121212)
-    ) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            stringResource(R.string.app_selection_title),
-                            color = Color.White
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.Default.ArrowBack,
-                                contentDescription = "Back",
-                                tint = Color.White
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color(0xFF121212)
+    val apps by viewModel.uiState.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val filterMode by viewModel.filterMode.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
+    Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = expressiveCanvasColor(),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.app_selection_title),
+                        style = MaterialTheme.typography.titleLarge
                     )
-                )
-            },
-            containerColor = Color(0xFF121212)
-        ) { paddingValues ->
-            Column(modifier = Modifier.padding(paddingValues)) {
-                // Search Field
-                TextField(
-                    value = searchQuery,
-                    onValueChange = { viewModel.onSearchQueryChanged(it) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = { Text("Search apps...", color = Color.Gray) },
-                    leadingIcon = {
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
                         Icon(
-                            Icons.Default.Search,
-                            contentDescription = "Search",
-                            tint = Color.Gray
+                            painter = painterResource(R.drawable.ic_ui_arrow_back),
+                            contentDescription = stringResource(R.string.cd_back)
                         )
-                    },
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFF333333),
-                        unfocusedContainerColor = Color(0xFF333333),
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        cursorColor = Color.White,
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
-                    ),
-                    shape = MaterialTheme.shapes.medium,
-                    singleLine = true
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = expressiveCanvasColor(),
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding())
+        ) {
+            // Pill Search Bar
+            TextField(
+                value = searchQuery,
+                onValueChange = viewModel::onSearchQueryChanged,
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.app_selection_search_hint),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_ui_search),
+                        contentDescription = stringResource(R.string.cd_search),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                singleLine = true,
+                shape = CircleShape,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = expressiveCardColor(),
+                    unfocusedContainerColor = expressiveCardColor(),
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            )
 
-                Row(
+            // Category Filter Chips (Media players / All / Enabled)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = filterMode == AppFilterMode.MEDIA_ONLY,
+                    onClick = { viewModel.onFilterChanged(AppFilterMode.MEDIA_ONLY) },
+                    label = { Text(stringResource(R.string.app_filter_media)) },
+                    shape = CircleShape
+                )
+                FilterChip(
+                    selected = filterMode == AppFilterMode.ALL,
+                    onClick = { viewModel.onFilterChanged(AppFilterMode.ALL) },
+                    label = { Text(stringResource(R.string.app_filter_all)) },
+                    shape = CircleShape
+                )
+                FilterChip(
+                    selected = filterMode == AppFilterMode.ENABLED,
+                    onClick = { viewModel.onFilterChanged(AppFilterMode.ENABLED) },
+                    label = { Text(stringResource(R.string.app_filter_enabled)) },
+                    shape = CircleShape
+                )
+            }
+
+            // Bulk actions for visible list
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilledTonalButton(
+                    onClick = { viewModel.setVisibleEnabled(true) },
+                    enabled = !isLoading && apps.isNotEmpty(),
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = stringResource(R.string.app_selection_enable_all),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                FilledTonalButton(
+                    onClick = { viewModel.setVisibleEnabled(false) },
+                    enabled = !isLoading && apps.isNotEmpty(),
+                    shape = CircleShape,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = stringResource(R.string.app_selection_disable_all),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (isLoading) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Button(
-                        onClick = { viewModel.setAllEnabled(true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF333333))
-                    ) {
-                        Text(stringResource(R.string.app_selection_enable_all), color = Color.White)
-                    }
-                    Button(
-                        onClick = { viewModel.setAllEnabled(false) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF333333))
-                    ) {
-                        Text(
-                            stringResource(R.string.app_selection_disable_all),
-                            color = Color.White
-                        )
-                    }
+                    CircularProgressIndicator()
                 }
-
-                if (isLoading) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color.White)
-                    }
-                } else {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        items(apps) { app ->
-                            AppItem(
-                                app = app,
-                                onToggle = { viewModel.toggleApp(app.packageName, it) })
+            } else if (apps.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(R.string.app_selection_empty),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 6.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 24.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    itemsIndexed(
+                        items = apps,
+                        key = { _, app -> app.packageName }
+                    ) { index, app ->
+                        val position = when {
+                            apps.size == 1 -> ExpressiveItemPosition.SINGLE
+                            index == 0 -> ExpressiveItemPosition.TOP
+                            index == apps.lastIndex -> ExpressiveItemPosition.BOTTOM
+                            else -> ExpressiveItemPosition.MIDDLE
                         }
+                        AppListRow(
+                            app = app,
+                            position = position,
+                            loadIcon = { viewModel.loadIcon(app.packageName) },
+                            onToggle = { enabled -> viewModel.toggleApp(app.packageName, enabled) }
+                        )
                     }
                 }
             }
@@ -147,35 +263,87 @@ fun AppSelectionScreen(
 }
 
 @Composable
-fun AppItem(app: AppInfo, onToggle: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun AppListRow(
+    app: AppInfo,
+    position: ExpressiveItemPosition,
+    loadIcon: suspend () -> ImageBitmap?,
+    onToggle: (Boolean) -> Unit
+) {
+    val icon by produceState<ImageBitmap?>(initialValue = null, key1 = app.packageName) {
+        value = loadIcon()
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = expressiveItemShape(position),
+        color = expressiveCardColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
-        app.icon?.let {
-            Image(
-                bitmap = it.toBitmap().asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier.size(40.dp)
-            )
-        } ?: Box(modifier = Modifier
-            .size(40.dp)
-            .background(Color.Gray))
-
-        Column(
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .padding(start = 16.dp)
+                .fillMaxWidth()
+                .toggleable(
+                    value = app.isEnabled,
+                    role = Role.Switch,
+                    onValueChange = onToggle
+                )
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = app.name, color = Color.White, fontSize = 16.sp)
-            Text(text = app.packageName, color = Color(0xFF888888), fontSize = 12.sp)
-        }
+            val loadedIcon = icon
+            if (loadedIcon != null) {
+                Image(
+                    bitmap = loadedIcon,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_music_note_rounded),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
 
-        Switch(
-            checked = app.isEnabled,
-            onCheckedChange = onToggle
-        )
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp)
+            ) {
+                Text(
+                    text = app.name,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(1.dp))
+                Text(
+                    text = app.packageName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Switch(
+                checked = app.isEnabled,
+                onCheckedChange = null
+            )
+        }
     }
 }

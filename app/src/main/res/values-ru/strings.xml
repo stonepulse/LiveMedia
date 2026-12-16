@@ -1,0 +1,160 @@
+<resources>
+    <string name="app_name">LiveMedia</string>
+    <string name="notification_listener_label">Служба LiveMedia</string>
+    <string name="accessibility_service_label">Детектор шторки LiveMedia</string>
+    <string name="accessibility_service_description">Определяет открытие шторки и быстрых настроек, чтобы скрывать дубликат медиаплеера.</string>
+    <string name="channel_media_live_updates">Живые обновления медиа</string>
+    <string name="unknown_app">Медиаплеер</string>
+    <string name="unknown_title">Сейчас играет</string>
+
+    <!-- Navigation & Generic -->
+    <string name="cd_back">Назад</string>
+    <string name="cd_search">Поиск</string>
+    <string name="badge_recommended">Рекомендуется</string>
+    <string name="badge_android_17">Android 17+</string>
+    <string name="badge_optional">Опционально</string>
+    <string name="badge_granted">Активно</string>
+    <string name="badge_accessibility">Спец. возможности</string>
+
+    <!-- Transport Actions -->
+    <string name="action_play">Играть</string>
+    <string name="action_pause">Пауза</string>
+    <string name="action_previous">Назад</string>
+    <string name="action_next">Вперёд</string>
+    <string name="action_rewind">Назад 10 с</string>
+    <string name="action_fast_forward">Вперёд 30 с</string>
+    <string name="action_output">Вывод звука</string>
+
+    <!-- MetricStyle Labels -->
+    <string name="metric_elapsed">Прошло</string>
+    <string name="metric_remaining">Осталось</string>
+    <string name="metric_duration">Длина</string>
+    <string name="metric_speed">Скорость</string>
+    <string name="metric_live">Эфир</string>
+    <string name="metric_paused">Пауза</string>
+
+    <!-- Main Screen & Status Hero -->
+    <string name="settings_title">LiveMedia</string>
+    <string name="status_ready_title">Live Updates активны</string>
+    <string name="status_ready_subtitle">Включите любой плеер, чтобы увидеть островок</string>
+    <string name="status_missing_promoted">Право на Live Updates выключено — нажмите, чтобы включить</string>
+    <string name="preview_label">Превью в реальном времени</string>
+    <string name="preview_track_title">Starlight Echoes</string>
+    <string name="preview_artist">Frost*</string>
+    <string name="preview_album">Life In The Wires</string>
+    <string name="preview_provider">Qobuz</string>
+    <string name="preview_chip_title">Starli…</string>
+
+    <!-- Ranked Sections -->
+    <string name="section_status_bar_pill">Островок в статус-баре</string>
+    <string name="section_status_bar_pill_sub">Что отображается внутри живой пилюли сверху экрана</string>
+    <string name="section_notification_style">Карточка в шторке</string>
+    <string name="section_notification_style_sub">Шаблон Android 17/18 и отображаемые элементы трека</string>
+    <string name="section_playback_controls">Управление воспроизведением</string>
+    <string name="section_playback_controls_sub">Кнопки управления на карточке уведомления</string>
+    <string name="section_smart_visibility">Умное поведение</string>
+    <string name="section_smart_visibility_sub">Правила автоматического скрытия и работы на AOD</string>
+    <string name="section_players_and_app">Плееры и приложение</string>
+    <string name="section_players_and_app_sub">Фильтр плееров и оформление интерфейса</string>
+
+    <!-- Status Bar Chip Modes -->
+    <string name="pill_option_title_then_chrono">Название (3.5 с) → Таймер</string>
+    <string name="pill_option_title_then_chrono_desc">Показывает трек при смене, затем переходит в нативный системный таймер без пробуждений.</string>
+    <string name="pill_option_elapsed">Прошедшее время</string>
+    <string name="pill_option_elapsed_desc">Системный секундомер в островке (0 обновлений/с).</string>
+    <string name="pill_option_remaining">Оставшееся время</string>
+    <string name="pill_option_remaining_desc">Системный обратный отсчёт до конца трека. На паузе — название.</string>
+    <string name="pill_option_title">Название трека</string>
+    <string name="pill_option_title_desc">Постоянно показывать название песни в островке.</string>
+    <string name="setting_scroll_text">Прокрутка по словам</string>
+    <string name="setting_scroll_text_desc">Мягко листает длинные названия по словам без разрыва эмодзи.</string>
+
+    <!-- Shade Card Styles -->
+    <string name="style_label_progress">Прогресс</string>
+    <string name="style_label_metric">Метрики</string>
+    <string name="style_label_compact">Компакт</string>
+    <string name="style_hint_progress">Шкала Material 3 Expressive с вертикальным ползунком и акцентом из обложки.</string>
+    <string name="style_hint_metric">Структурированные живые таймеры Android 17/18 (Прошло, Осталось, Длина) с паузой.</string>
+    <string name="style_hint_compact">Минималистичный классический вид без ProgressStyle и MetricStyle.</string>
+
+    <!-- Card Elements -->
+    <string name="setting_show_album_art">Обложка альбома</string>
+    <string name="setting_show_album_art_desc">Показывать кэшированную обложку трека на карточке.</string>
+    <string name="setting_dynamic_color">Динамический цвет из обложки</string>
+    <string name="setting_dynamic_color_desc">Подкрашивать островок и прогресс-бар в акцентный цвет трека.</string>
+    <string name="setting_show_progress">Шкала прогресса</string>
+    <string name="setting_show_progress_desc">Отображать полосу воспроизведения трека.</string>
+    <string name="setting_show_progress_disabled_metric">В режиме «Метрики» заменена живыми таймерами.</string>
+    <string name="setting_show_artist_name">Исполнитель</string>
+    <string name="setting_show_artist_name_desc">Показывать имя исполнителя под названием трека.</string>
+    <string name="setting_show_album_name">Альбом</string>
+    <string name="setting_show_album_name_desc">Добавлять название альбома рядом с исполнителем.</string>
+    <string name="setting_show_music_provider">Название плеера</string>
+    <string name="setting_show_music_provider_desc">Показывать источник звука в заголовке карточки.</string>
+    <string name="setting_show_timestamp">Таймкод в заголовке</string>
+    <string name="setting_show_timestamp_desc">Показывать время и длительность в подзаголовке карточки.</string>
+
+    <!-- Playback Controls -->
+    <string name="setting_show_action_buttons">Кнопки управления</string>
+    <string name="setting_show_action_buttons_desc">Показывать кнопки Пауза/Играть, Назад, Вперёд или Вывод.</string>
+    <string name="setting_icon_only_actions">Иконочные кнопки M3 Expressive</string>
+    <string name="setting_icon_only_actions_desc">Компактные иконки с выделенной главной кнопкой Play/Pause.</string>
+    <string name="setting_replace_prev_with_device_switcher">Кнопка вывода звука</string>
+    <string name="setting_replace_prev_with_device_switcher_desc">Заменить кнопку «Назад» на системный выбор устройства вывода.</string>
+
+    <!-- Smart Visibility -->
+    <string name="setting_hide_on_pause">Скрывать на паузе</string>
+    <string name="setting_hide_on_pause_desc">Автоматически убирать Live Update при остановке трека.</string>
+    <string name="setting_hide_on_pause_immediately">Сразу</string>
+    <string name="setting_hide_on_pause_1min">Через 1 мин</string>
+    <string name="setting_hide_on_pause_hint_imm">С задержкой 550 мс — островок не мигает при переключении треков.</string>
+    <string name="setting_hide_on_pause_hint_1min">Оставляет управление доступным ещё минуту после паузы.</string>
+    <string name="setting_hide_on_other_live_update">Уступать другим Live Updates</string>
+    <string name="setting_hide_on_other_live_update_desc">Скрывать при активной навигации, доставке или таймере.</string>
+    <string name="setting_show_on_aod">Показывать на AOD и экране блокировки</string>
+    <string name="setting_show_on_aod_desc">Не удалять при выключении экрана (для Always-On Display в Android 18).</string>
+    <string name="setting_hide_on_qs">Скрывать при открытии шторки</string>
+    <string name="setting_hide_on_qs_desc">Не дублировать системный плеер в быстрых настройках.</string>
+
+    <!-- Players & App Theme -->
+    <string name="setting_app_selection">Медиаплееры</string>
+    <string name="setting_app_selection_desc">Выберите приложения, с которыми работает LiveMedia.</string>
+    <string name="setting_app_theme">Тема приложения</string>
+    <string name="theme_system">Системная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="version_footer">LiveMedia Next • v%1$s</string>
+
+    <!-- Permission Onboarding -->
+    <string name="permissions_header_title">Настройка LiveMedia</string>
+    <string name="permissions_header_subtitle">Выдайте разрешения, чтобы Android отображал живой островок и карточку управления.</string>
+    <string name="permission_notification_listener_title">Доступ к уведомлениям</string>
+    <string name="permission_notification_listener_desc">Нужен для чтения медиасессий, иконок плееров и доверенных кнопок управления.</string>
+    <string name="permission_notification_listener_button">Выдать</string>
+
+    <string name="permission_post_notification_title">Публикация уведомлений</string>
+    <string name="permission_post_notification_desc">Требуется для показа Live Update в статус-баре и шторке.</string>
+    <string name="permission_post_notification_button">Разрешить</string>
+
+    <string name="permission_promoted_title">Живые обновления (Live Updates)</string>
+    <string name="permission_promoted_desc">Позволяет Android выводить LiveMedia в островок статус-бара.</string>
+    <string name="permission_promoted_button">Включить</string>
+
+    <string name="permission_accessibility_title">Детектор шторки и QS</string>
+    <string name="permission_accessibility_desc">Опционально: скрывает карточку при открытии быстрых настроек.</string>
+    <string name="permission_accessibility_button">Включить</string>
+    <string name="permission_skip_button">Продолжить без него</string>
+    <string name="permission_all_granted">Всё готово!</string>
+
+    <!-- App Selection Screen -->
+    <string name="app_selection_title">Медиаплееры</string>
+    <string name="app_selection_search_hint">Поиск приложений…</string>
+    <string name="app_filter_media">Плееры</string>
+    <string name="app_filter_all">Все</string>
+    <string name="app_filter_enabled">Активные</string>
+    <string name="app_selection_enable_all">Включить показанные</string>
+    <string name="app_selection_disable_all">Выключить показанные</string>
+    <string name="app_selection_empty">Подходящих приложений не найдено</string>
+    <string name="app_all_enabled">Все включены</string>
+    <string name="app_disabled_count">Скрыто: %1$d</string>
+</resources>
