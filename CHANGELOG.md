@@ -2,6 +2,15 @@
 
 All notable changes in **LiveMedia Next** compared to upstream `RossSihovsk/LiveMedia` `v2.8` (`RELEASE_2.8`, commit `178e719`).
 
+## [3.3] — 2026-12-17
+
+### Added
+- **Google Sans Flex Typography with Cyrillic Bold Calibration:** Wired system `GoogleSansFlex-Regular.ttf` (`wght` + `opsz` via `SystemFonts.getAvailableFonts()` & `Typeface.CustomFallbackBuilder`, zero APK bloat) paired with Pixel's `GoogleSans-Regular.ttf` Cyrillic fallback calibrated along the `GRAD` axis (`0 / +14 / +28 / +48`, clamped to true `wght <= 700`), ensuring identical optical density between English and Russian headings with zero fake-bold or Roboto fallback (graceful `SansSerif` fallback on non-Pixel devices).
+- **Artist + Track Name in Scrolling Status Bar Chip:** Added `"Include artist in ticker"` (`includeArtistInPill`, EN & RU) toggle under Track Title word-by-word scrolling; sequences artist pages cleanly before track title pages with automatic deduplication when titles already contain the artist (e.g., YouTube), plus real-time Live Preview support.
+
+### Optimized
+- **Faster Heads-Up Detection & Lower Tap-Race Risk:** Reduced `accessibility_service_config.xml` `notificationTimeout` from `100 ms` to `16 ms` (1 frame) for near-instant Heads-Up freeze activation, and relaxed header timecode refresh from `1 s` to `2 s` to cut Binder IPC and mid-tap update overlap in half.
+
 ## [3.2] — 2026-12-16
 
 ### Fixed

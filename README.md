@@ -115,13 +115,13 @@ This fork re-architects both the notification engine and the user interface arou
 | Capability | Upstream `LiveMedia v2.8` | **LiveMedia Next (This Fork)** |
 | :--- | :--- | :--- |
 | **Android 17/18 Target SDK** | `compileSdk 36` | **`compileSdk 37` / `targetSdk 37`** (Android 18 Beta 1 verified) |
-| **Status Bar Live Chip** | 1-second Kotlin `delay(1000)` wakeups rewriting `shortCriticalText` | **Zero-wakeup native SystemUI `Chronometer`** + recommended **`Title (3.5s) → Native Timer`** mode |
+| **Status Bar Live Chip** | 1-second Kotlin `delay(1000)` wakeups rewriting `shortCriticalText` | **Zero-wakeup native SystemUI `Chronometer`** + recommended **`Title (3.5s) → Native Timer`** mode + optional **Artist + Track word ticker** (with smart deduplication) |
 | **Shade Card Styles** | Single fixed `ProgressStyle` | **3 native styles**: M3 Expressive **`ProgressStyle`** (with vertical capsule playhead thumb), Android 17/18 **`MetricStyle`** (structured live timers), and **`Compact`** |
 | **Action Buttons** | Plain text actions; legacy `transportControls` ignored by Media3 players (e.g., Qobuz) | **API 37 `STYLE_ICON_ONLY` + `EMPHASIS_PRIMARY/SECONDARY` + `SEMANTIC_ACTION_*`** + **trusted source `PendingIntent` proxy** (fixes Qobuz & Jetpack Media3) + guarded `AudioManager` media-key fallback |
 | **Dynamic Artwork & Icons** | Static fallback app icon in shade; basic color extraction | **Dynamic source player `smallIcon`** + **`EXTRA_PREFER_SMALL_ICON`** + **HSV dominant artwork accent** (safe for `FLAG_PROMOTED_ONGOING`, no `setColorized`) |
 | **Audio Output Switcher** | Private SystemUI broadcast only | **Native `MediaRouter2.showSystemOutputSwitcher(token)`** with SystemUI broadcast fallback |
 | **Track-Skip & Heartbeat Stability** | Flickers on rapid skips; re-notifies on 3s player heartbeats | **550 ms pause debounce** + **`MusicState.isRoutineHeartbeatOf`** suppression |
-| **Theme & Design System** | Hardcoded dark `Color(0xFF121212)`, no Light mode, no `values-night` | **Material 3 Expressive** with **Light / Dark / System** + **Material You Dynamic Color** + **Edge-to-Edge** |
+| **Theme & Design System** | Hardcoded dark `Color(0xFF121212)`, no Light mode, no `values-night` | **Material 3 Expressive** with **Google Sans Flex** typography (EN + `GRAD`-calibrated Cyrillic bold), **Light / Dark / System** + **Material You Dynamic Color** + **Edge-to-Edge** |
 | **Settings UX** | Flat unsorted list of switches | **Interactive Real-Time Preview** + **ranked sections** + **contextual dependencies** (disabled/animated child controls) |
 | **Media Players Picker** | Scans & decodes every installed app icon eagerly on Main thread | **Lazy scan + bounded `LruCache(48)` on `Dispatchers.IO`** + smart auto-detection (`MediaBrowserService` + `CATEGORY_AUDIO`/`VIDEO`) + **Media / All / Enabled** filter chips |
 | **Build Footprint** | Bundled unused `Glide`, `material-icons-extended`, `localbroadcastmanager`, legacy `androidx.media` | **Clean Compose + Core-KTX stack**, R8 + `shrinkResources` → **2.3 MB Release APK** |

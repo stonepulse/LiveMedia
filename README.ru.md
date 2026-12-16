@@ -67,7 +67,7 @@
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/assets/settings_dark.png" width="240" alt="Настройки LiveMedia Next в тёмной теме с Live-превью" />
+      <img src="docs/assets/settings_ru_dark.png" width="240" alt="Настройки LiveMedia Next в тёмной теме со шрифтом Google Sans Flex и Live-превью" />
       <br />
       <sub><b>Тёмная тема + Live-превью</b><br />Интерактивный предпросмотр островка и карточки</sub>
     </td>
@@ -115,13 +115,13 @@
 | Возможность | Исходный `LiveMedia v2.8` | **LiveMedia Next (этот форк)** |
 | :--- | :--- | :--- |
 | **Целевой SDK Android 17/18** | `compileSdk 36` | **`compileSdk 37` / `targetSdk 37`** (проверено на Android 18 Beta 1) |
-| **Островок в статус-баре** | Посекундные пробуждения (`delay(1000)`) с перерисовкой `shortCriticalText` | **Нативный `Chronometer` SystemUI (0 пробуждений/с)** + рекомендуемый режим **«Название (3.5 с) → Таймер»** |
+| **Островок в статус-баре** | Посекундные пробуждения (`delay(1000)`) с перерисовкой `shortCriticalText` | **Нативный `Chronometer` SystemUI (0 пробуждений/с)** + рекомендуемый режим **«Название (3.5 с) → Таймер»** + опциональный **пословный тикер «Исполнитель + Трек»** (с умной дедупликацией) |
 | **Стили карточки в шторке** | Один фиксированный `ProgressStyle` | **3 нативных стиля**: M3 Expressive **`ProgressStyle`** (с вертикальным ползунком-пилюлей), Android 17/18 **`MetricStyle`** (живые таймеры «Прошло / Осталось / Длина») и **`Компакт`** |
 | **Кнопки управления** | Обычные текстовые кнопки; legacy `transportControls` игнорируются плеерами на Media3 (Qobuz и др.) | **API 37 `STYLE_ICON_ONLY` + `EMPHASIS_PRIMARY/SECONDARY` + `SEMANTIC_ACTION_*`** + **проксирование доверенных `PendingIntent` исходного плеера** (полный фикс Qobuz / Media3) + защищённый фолбэк `AudioManager` |
 | **Иконка плеера и цвет** | Базовая иконка и простое извлечение цвета | **Динамическая `smallIcon` активного плеера** + **`EXTRA_PREFER_SMALL_ICON`** + **HSV-акцент из обложки** (без `setColorized`, не ломает `FLAG_PROMOTED_ONGOING`) |
 | **Выбор устройства вывода** | Только скрытый broadcast SystemUI | **Нативный `MediaRouter2.showSystemOutputSwitcher(token)`** с фолбэком на broadcast |
 | **Стабильность при переключении** | Мигание островка при быстром скипе; лишние `notify()` на 3-секундных heartbeat | **Анти-дребезг 550 мс** на паузе + подавление рутинных heartbeat (`MusicState.isRoutineHeartbeatOf`) |
-| **Светлая и тёмная тема** | Захардкоженные `Color(0xFF121212)` / `Color.White`, нет `values-night` | **Material 3 Expressive** с темами **Системная / Светлая / Тёмная** + **Material You Dynamic Color** + **Edge-to-Edge** |
+| **Светлая и тёмная тема** | Захардкоженные `Color(0xFF121212)` / `Color.White`, нет `values-night` | **Material 3 Expressive** со шрифтом **Google Sans Flex** (EN + калиброванный по `GRAD` кириллический Bold), **Системная / Светлая / Тёмная** + **Material You Dynamic Color** + **Edge-to-Edge** |
 | **UX настроек** | Плоский неструктурированный список тумблеров | **Интерактивное Live-превью** островка и карточки + **ранжированные секции** + **логика зависимостей** (скрытие и блокировка неактуальных опций) |
 | **Выбор медиаплееров** | Сканирование и декодирование иконок всех приложений при старте в UI-потоке | **Ленивая загрузка + `LruCache(48)` на `Dispatchers.IO`** + автоопределение плееров (`MediaBrowserService` + `CATEGORY_AUDIO`/`VIDEO`) + фильтры **Плееры / Все / Активные** |
 | **Размер и зависимости** | Лишние `Glide`, `material-icons-extended`, `localbroadcastmanager`, устаревший `androidx.media` | **Чистый стек Compose + Core-KTX**, R8 + `shrinkResources` → **2.3 МБ Release APK** |
