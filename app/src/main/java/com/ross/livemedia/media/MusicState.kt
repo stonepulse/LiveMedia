@@ -163,9 +163,7 @@ data class MusicState(
         }
 
         fun isTransientPlaybackState(state: Int): Boolean {
-            return state == PlaybackState.STATE_BUFFERING ||
-                state == PlaybackState.STATE_CONNECTING ||
-                state == PlaybackState.STATE_SKIPPING_TO_NEXT ||
+            return state == PlaybackState.STATE_SKIPPING_TO_NEXT ||
                 state == PlaybackState.STATE_SKIPPING_TO_PREVIOUS ||
                 state == PlaybackState.STATE_FAST_FORWARDING ||
                 state == PlaybackState.STATE_REWINDING

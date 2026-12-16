@@ -271,8 +271,10 @@ class MediaStateManager(
         val newState = getUpdatedMusicState(metadata = metadataOverride, state = stateOverride)
 
         if (newState == null) {
-            if (currentState != null) {
+            if (currentState != null || activeMediaController != null) {
                 logger.info("Media became inactive/stopped, clearing state")
+                activeMediaController?.unregisterCallback(mediaControllerCallback)
+                activeMediaController = null
                 currentState = null
                 noActiveMedia()
                 return true

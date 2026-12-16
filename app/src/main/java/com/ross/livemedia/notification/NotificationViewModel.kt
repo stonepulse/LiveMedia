@@ -51,10 +51,11 @@ import kotlin.math.abs
 private const val BRIEF_TITLE_DURATION_MS = 3_500L
 private const val WORD_TICKER_INTERVAL_MS = 1_600L
 private const val NON_UNIT_SPEED_UPDATE_MS = 1_000L
-private const val PROGRESS_MIN_REFRESH_MS = 2_500L
-private const val PROGRESS_MAX_REFRESH_MS = 5_000L
-private const val PAUSE_DEBOUNCE_MS = 550L
+private const val PROGRESS_MIN_REFRESH_MS = 4_000L
+private const val PROGRESS_MAX_REFRESH_MS = 8_000L
+private const val PAUSE_DEBOUNCE_MS = 350L
 private const val PAUSE_HIDE_DELAY_MS = 60_000L
+private const val HEADS_UP_COLLAPSE_COOLDOWN_MS = 650L
 private const val CHANNEL_ID = "MediaLiveUpdateChannel"
 
 class NotificationViewModel(
@@ -69,9 +70,10 @@ class NotificationViewModel(
     private val storageHelper = StorageHelper(context)
     private val artCache = AlbumArtCache(context)
 
-    // Avoid repeated PackageManager IPC on every 1-5s notification refresh
+    // Avoid repeated PackageManager & Icon allocations on every periodic notification refresh
     private val appNameCache = ConcurrentHashMap<String, String>()
     private val launchPendingIntentCache = ConcurrentHashMap<String, PendingIntent>()
+    private val providerSmallIconCache = ConcurrentHashMap<Int, Icon>()
 
     private lateinit var mediaStateManager: MediaStateManager
     private lateinit var lockScreenManager: LockScreenManager
@@ -79,19 +81,24 @@ class NotificationViewModel(
 
     private var isInitialized = false
     private var isQsOpen = false
+    private var isHeadsUpOpen = false
+    private var headsUpClosedAtElapsedMs = 0L
     private var isNotificationDismissed = false
     private var isPausedHidden = false
     private var cachedOtherLiveUpdateActive: Boolean = false
 
     private var lastTrackKey: String? = null
     private var trackStartElapsedMs: Long = 0L
+    private var lastRenderedFingerprint: String? = null
 
     private var renderJob: Job? = null
+    private var renderJobIsPeriodic = false
     private var pauseHideJob: Job? = null
+    private var activePauseHideOption: HideOnPauseOption? = null
+    private var headsUpResumeJob: Job? = null
     private val renderGeneration = AtomicLong(0L)
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        // Ignore UI-only preferences so changing app theme never causes notification churn
         if (key == StorageHelper.KEY_APP_THEME_MODE ||
             key == StorageHelper.KEY_ACCESSIBILITY_PERMISSION_SKIPPED
         ) {
@@ -113,7 +120,7 @@ class NotificationViewModel(
 
         if (!controllerPushedUpdate) {
             mediaStateManager.getUpdatedMusicState()?.let {
-                updateNotification(it)
+                updateNotification(it, isPeriodicTick = false, fromPrefsChange = true)
             }
         }
     }
@@ -129,23 +136,24 @@ class NotificationViewModel(
         lockScreenManager = LockScreenManager(
             context = context,
             deviceLocked = {
-                // Synchronously reset local QS flag before async Flow dispatch so AOD update never races
                 isQsOpen = false
+                isHeadsUpOpen = false
                 QSStateProvider.updateQsState(false)
+                QSStateProvider.updateHeadsUpState(false)
                 if (!storageHelper.showOnAod) {
                     logger.info("Device locked & showOnAod=false: cancelling notification")
                     cancelAndStop()
                 } else {
                     notificationUpdateScheduler.stop()
                     mediaStateManager.getUpdatedMusicState()?.let {
-                        updateNotification(it)
+                        updateNotification(it, isPeriodicTick = false)
                     }
                 }
             },
             deviceUnlocked = {
                 logger.info("Device unlocked: refreshing notification")
                 mediaStateManager.getUpdatedMusicState()?.let {
-                    updateNotification(it)
+                    updateNotification(it, isPeriodicTick = false)
                 }
             }
         )
@@ -155,7 +163,7 @@ class NotificationViewModel(
             isAppEnabled = { pkg -> storageHelper.isAppEnabled(pkg) },
             onStateUpdated = { state ->
                 syncQsDetectorActivation(hasActiveMedia = true)
-                updateNotification(state)
+                updateNotification(state, isPeriodicTick = false)
             },
             noActiveMedia = {
                 logger.info("No active media: clearing notification and artwork cache")
@@ -168,11 +176,10 @@ class NotificationViewModel(
             }
         )
 
-        // Next tick is always scheduled after async renderJob finishes, preventing HTTP art starvation
         notificationUpdateScheduler = NotificationUpdateScheduler {
             val state = mediaStateManager.getUpdatedMusicState()
             if (state != null) {
-                updateNotification(state)
+                updateNotification(state, isPeriodicTick = true)
             }
             null
         }
@@ -189,7 +196,41 @@ class NotificationViewModel(
                     }
                 } else if (wasOpen) {
                     mediaStateManager.getUpdatedMusicState()?.let {
-                        updateNotification(it)
+                        updateNotification(it, isPeriodicTick = false)
+                    }
+                }
+            }
+        }
+
+        // Freeze periodic notify() ticks while the tapped Heads-Up Live Activity popup is open/animating
+        // so SystemUI spring transitions and M3 Expressive action buttons never stutter or re-zoom.
+        scope.launch {
+            QSStateProvider.isHeadsUpOpen.collectLatest { open ->
+                val wasOpen = isHeadsUpOpen
+                isHeadsUpOpen = open
+                if (open) {
+                    headsUpResumeJob?.cancel()
+                    headsUpResumeJob = null
+                    notificationUpdateScheduler.stop()
+                    if (renderJobIsPeriodic) {
+                        renderGeneration.incrementAndGet()
+                        renderJob?.cancel()
+                        renderJob = null
+                        renderJobIsPeriodic = false
+                    }
+                } else if (wasOpen) {
+                    headsUpClosedAtElapsedMs = SystemClock.elapsedRealtime()
+                    headsUpResumeJob?.cancel()
+                    headsUpResumeJob = scope.launch {
+                        delay(HEADS_UP_COLLAPSE_COOLDOWN_MS)
+                        if (!isHeadsUpOpen && !isQsOpen) {
+                            mediaStateManager.getUpdatedMusicState()?.let { state ->
+                                val nextDelay = computeNextRefreshDelayMs(state, storageHelper.readSnapshot())
+                                if (nextDelay != null && nextDelay > 0L) {
+                                    notificationUpdateScheduler.scheduleAfter(nextDelay)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -210,12 +251,15 @@ class NotificationViewModel(
         if (!isInitialized) return
         isInitialized = false
         cancelAndStop()
+        headsUpResumeJob?.cancel()
+        headsUpResumeJob = null
         storageHelper.unregisterListener(prefsListener)
         lockScreenManager.cleanup()
         mediaStateManager.cleanup()
         artCache.clearAll()
         appNameCache.clear()
         launchPendingIntentCache.clear()
+        providerSmallIconCache.clear()
         QSStateProvider.setMonitoringNeeded(false)
         scope.cancel()
     }
@@ -240,7 +284,7 @@ class NotificationViewModel(
                 if (actionsChanged && !pushed) {
                     mediaStateManager.getUpdatedMusicState()?.let { state ->
                         if (state.packageName == sbn.packageName) {
-                            updateNotification(state)
+                            updateNotification(state, isPeriodicTick = false)
                         }
                     }
                 }
@@ -251,6 +295,11 @@ class NotificationViewModel(
     fun onSourceNotificationRemoved(packageName: String) {
         if (!isInitialized) return
         artCache.clearPackageActions(packageName)
+        mediaStateManager.getUpdatedMusicState()?.let { state ->
+            if (state.packageName == packageName && !state.isEffectivelyPlaying) {
+                updateNotification(state, isPeriodicTick = false)
+            }
+        }
     }
 
     fun onTransportControlAction(action: String?) {
@@ -269,14 +318,13 @@ class NotificationViewModel(
             cachedOtherLiveUpdateActive = false
             return
         }
-        // Avoid activeNotifications Binder IPC when no media session is active
         if (!mediaStateManager.hasActiveSession()) return
 
         val isOtherActive = hasOtherLiveUpdateNotification()
         if (isOtherActive != cachedOtherLiveUpdateActive) {
             cachedOtherLiveUpdateActive = isOtherActive
             mediaStateManager.getUpdatedMusicState()?.let {
-                updateNotification(it)
+                updateNotification(it, isPeriodicTick = false)
             }
         }
     }
@@ -284,7 +332,9 @@ class NotificationViewModel(
     private fun syncQsDetectorActivation(
         hasActiveMedia: Boolean = mediaStateManager.hasActiveSession()
     ) {
-        QSStateProvider.setMonitoringNeeded(hasActiveMedia && storageHelper.hideNotificationOnQsOpen)
+        // Keep lightweight Shade/Heads-Up monitoring active whenever media plays so both
+        // shade auto-hide AND Heads-Up animation freeze work with zero idle cost.
+        QSStateProvider.setMonitoringNeeded(hasActiveMedia)
     }
 
     private fun cancelAndStop() {
@@ -293,11 +343,25 @@ class NotificationViewModel(
         renderJob = null
         pauseHideJob?.cancel()
         pauseHideJob = null
+        activePauseHideOption = null
+        headsUpResumeJob?.cancel()
+        headsUpResumeJob = null
+        lastRenderedFingerprint = null
         notificationUpdateScheduler.stop()
         onCancelNotification()
     }
 
-    private fun updateNotification(musicState: MusicState) {
+    private fun isInHeadsUpFreeze(): Boolean {
+        if (isHeadsUpOpen) return true
+        val sinceClosed = SystemClock.elapsedRealtime() - headsUpClosedAtElapsedMs
+        return headsUpClosedAtElapsedMs > 0L && sinceClosed in 0L until HEADS_UP_COLLAPSE_COOLDOWN_MS
+    }
+
+    private fun updateNotification(
+        musicState: MusicState,
+        isPeriodicTick: Boolean,
+        fromPrefsChange: Boolean = false,
+    ) {
         val prefs = storageHelper.readSnapshot()
         val effectivelyPlaying = musicState.isEffectivelyPlaying
 
@@ -306,16 +370,25 @@ class NotificationViewModel(
             isPausedHidden = false
             pauseHideJob?.cancel()
             pauseHideJob = null
+            activePauseHideOption = null
         } else {
             if (prefs.hideNotificationOnPause) {
                 when (prefs.hideOnPauseOption) {
                     HideOnPauseOption.IMMEDIATELY -> {
-                        if (isPausedHidden) {
+                        if (isPausedHidden || fromPrefsChange) {
+                            isPausedHidden = true
                             cancelAndStop()
                             return
                         }
+                        // Cancel any in-flight IO render immediately so it cannot re-post after pause!
+                        renderGeneration.incrementAndGet()
+                        renderJob?.cancel()
+                        renderJob = null
                         notificationUpdateScheduler.stop()
-                        if (pauseHideJob == null || pauseHideJob?.isActive != true) {
+
+                        if (activePauseHideOption != HideOnPauseOption.IMMEDIATELY || pauseHideJob?.isActive != true) {
+                            pauseHideJob?.cancel()
+                            activePauseHideOption = HideOnPauseOption.IMMEDIATELY
                             pauseHideJob = scope.launch {
                                 delay(PAUSE_DEBOUNCE_MS)
                                 val latest = mediaStateManager.getUpdatedMusicState()
@@ -332,7 +405,9 @@ class NotificationViewModel(
                             cancelAndStop()
                             return
                         }
-                        if (pauseHideJob == null || pauseHideJob?.isActive != true) {
+                        if (activePauseHideOption != HideOnPauseOption.ONE_MINUTE || pauseHideJob?.isActive != true) {
+                            pauseHideJob?.cancel()
+                            activePauseHideOption = HideOnPauseOption.ONE_MINUTE
                             logger.info("Scheduling hide-on-pause in 1 minute")
                             pauseHideJob = scope.launch {
                                 delay(PAUSE_HIDE_DELAY_MS)
@@ -349,6 +424,7 @@ class NotificationViewModel(
                 isPausedHidden = false
                 pauseHideJob?.cancel()
                 pauseHideJob = null
+                activePauseHideOption = null
             }
         }
 
@@ -364,6 +440,12 @@ class NotificationViewModel(
             return
         }
 
+        // Never interrupt a live chip-tap Heads-Up animation with routine periodic progress/timestamp ticks
+        if (isPeriodicTick && isInHeadsUpFreeze()) {
+            notificationUpdateScheduler.stop()
+            return
+        }
+
         val nowElapsed = SystemClock.elapsedRealtime()
         if (musicState.trackKey != lastTrackKey) {
             lastTrackKey = musicState.trackKey
@@ -373,21 +455,30 @@ class NotificationViewModel(
         val generation = renderGeneration.incrementAndGet()
         val elapsedSinceTrackStart = (nowElapsed - trackStartElapsedMs).coerceAtLeast(0L)
 
-        // Stop any pending timer before launching IO render so slow HTTP artwork is never starved
         notificationUpdateScheduler.stop()
         renderJob?.cancel()
+        renderJobIsPeriodic = isPeriodicTick
         renderJob = scope.launch {
-            val notification = withContext(Dispatchers.IO) {
+            val built = withContext(Dispatchers.IO) {
                 buildNotification(musicState, prefs, elapsedSinceTrackStart)
             }
             ensureActive()
             if (generation == renderGeneration.get()) {
-                onShowNotification(notification)
-                val nextDelay = computeNextRefreshDelayMs(musicState, prefs)
-                if (nextDelay != null && nextDelay > 0L) {
-                    notificationUpdateScheduler.scheduleAfter(nextDelay)
-                } else {
+                if (isPeriodicTick && isInHeadsUpFreeze()) {
                     notificationUpdateScheduler.stop()
+                    return@launch
+                }
+                if (fromPrefsChange || built.fingerprint != lastRenderedFingerprint) {
+                    lastRenderedFingerprint = built.fingerprint
+                    onShowNotification(built.notification)
+                }
+                if (!isInHeadsUpFreeze()) {
+                    val nextDelay = computeNextRefreshDelayMs(musicState, prefs)
+                    if (nextDelay != null && nextDelay > 0L) {
+                        notificationUpdateScheduler.scheduleAfter(nextDelay)
+                    } else {
+                        notificationUpdateScheduler.stop()
+                    }
                 }
             }
         }
@@ -396,6 +487,7 @@ class NotificationViewModel(
     private fun computeNextRefreshDelayMs(state: MusicState, prefs: SettingsSnapshot): Long? {
         if (!lockScreenManager.isScreenUnlocked()) return null
         if (!state.isPlaying) return null
+        if (isInHeadsUpFreeze()) return null
 
         val nowElapsed = SystemClock.elapsedRealtime()
         val elapsedSinceStart = (nowElapsed - trackStartElapsedMs).coerceAtLeast(0L)
@@ -428,7 +520,7 @@ class NotificationViewModel(
             !state.isLiveStream &&
             styleMode != NotificationCardStyle.METRIC
         if (showingProgressBar) {
-            val adaptiveStep = (state.duration / 100L).coerceIn(PROGRESS_MIN_REFRESH_MS, PROGRESS_MAX_REFRESH_MS)
+            val adaptiveStep = (state.duration / 60L).coerceIn(PROGRESS_MIN_REFRESH_MS, PROGRESS_MAX_REFRESH_MS)
             consider(adaptiveStep)
         }
 
@@ -458,11 +550,30 @@ class NotificationViewModel(
         return pi
     }
 
+    private fun resolveSmallIcon(musicAppName: String, packageName: String): Icon {
+        val provider = MusicProvider.getByAppNameOrPackage(musicAppName, packageName)
+        if (provider != MusicProvider.UNKNOWN) {
+            // Lightweight cached resource Icon avoids 64x64 Bitmap Binder parceling on every notify()
+            return providerSmallIconCache.getOrPut(provider.iconRes) {
+                Icon.createWithResource(context, provider.iconRes)
+            }
+        }
+        return artCache.getSourceSmallIcon(packageName)
+            ?: providerSmallIconCache.getOrPut(MusicProvider.UNKNOWN.iconRes) {
+                Icon.createWithResource(context, MusicProvider.UNKNOWN.iconRes)
+            }
+    }
+
+    private data class BuiltNotification(
+        val notification: Notification,
+        val fingerprint: String,
+    )
+
     private fun buildNotification(
         musicState: MusicState,
         prefs: SettingsSnapshot,
         elapsedSinceTrackStartMs: Long,
-    ): Notification {
+    ): BuiltNotification {
         val nowElapsed = SystemClock.elapsedRealtime()
         val nowWall = System.currentTimeMillis()
         val positionMs = musicState.interpolatedPosition(nowElapsed)
@@ -484,11 +595,7 @@ class NotificationViewModel(
             null
         }
 
-        val smallIcon: Icon = artCache.getSourceSmallIcon(musicState.packageName)
-            ?: Icon.createWithResource(
-                context,
-                MusicProvider.getByAppNameOrPackage(musicAppName, musicState.packageName).iconRes
-            )
+        val smallIcon = resolveSmallIcon(musicAppName, musicState.packageName)
 
         val effectiveStyle = if (prefs.notificationStyle == NotificationCardStyle.METRIC && Build.VERSION.SDK_INT < 37) {
             NotificationCardStyle.PROGRESS
@@ -522,6 +629,14 @@ class NotificationViewModel(
 
         val isCountdownChrono = pillMode == PillContent.REMAINING && durationMs > 0L
 
+        val subText = combineProviderAndTimestamp(
+            musicProvider = musicAppName,
+            showMusicProvider = prefs.showMusicProvider,
+            showTimestamp = prefs.showTimestamp,
+            positionMs = positionMs,
+            durationMs = durationMs
+        )
+
         val builder = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(smallIcon)
             .setContentTitle(musicState.title)
@@ -533,15 +648,7 @@ class NotificationViewModel(
                 else Notification.VISIBILITY_PRIVATE
             )
             .setShortCriticalText(shortCriticalText)
-            .setSubText(
-                combineProviderAndTimestamp(
-                    musicProvider = musicAppName,
-                    showMusicProvider = prefs.showMusicProvider,
-                    showTimestamp = prefs.showTimestamp,
-                    positionMs = positionMs,
-                    durationMs = durationMs
-                )
-            )
+            .setSubText(subText)
 
         if (wantsNativeChronometer) {
             val targetWhen = if (isCountdownChrono) {
@@ -575,9 +682,11 @@ class NotificationViewModel(
             builder.setColor(accentColor)
         }
 
+        var progressUnit = -1
         when (effectiveStyle) {
             NotificationCardStyle.PROGRESS -> {
                 if (prefs.showProgress) {
+                    progressUnit = (positionMs / 1000L).toInt()
                     builder.setStyle(
                         buildNativeProgressStyle(
                             context = context,
@@ -615,6 +724,7 @@ class NotificationViewModel(
             NotificationCardStyle.COMPACT -> {
                 builder.setStyle(buildBaseBigTextStyle())
                 if (prefs.showProgress && !musicState.isLiveStream) {
+                    progressUnit = (positionMs / 1000L).toInt()
                     builder.setProgress(
                         (durationMs / 1000L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt(),
                         (positionMs / 1000L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
@@ -628,35 +738,58 @@ class NotificationViewModel(
             builder.setLargeIcon(cachedArtwork.bitmap)
         }
 
-        if (prefs.showArtistName || prefs.showAlbumName) {
-            val contentText = buildArtistAlbumTitle(
+        val contentText = if (prefs.showArtistName || prefs.showAlbumName) {
+            buildArtistAlbumTitle(
                 showArtistName = prefs.showArtistName,
                 showAlbumName = prefs.showAlbumName,
                 musicState = musicState
             )
-            if (contentText.isNotEmpty()) {
-                builder.setContentText(contentText)
-            }
+        } else {
+            ""
+        }
+        if (contentText.isNotEmpty()) {
+            builder.setContentText(contentText)
         }
 
+        val sourceActions = artCache.getSourceActions(musicState.packageName)
         if (prefs.showActionButtons) {
-            addSmartTransportActions(builder, musicState, prefs)
+            addSmartTransportActions(builder, musicState, prefs, sourceActions)
         }
 
         if (contentIntent != null) {
             builder.setContentIntent(contentIntent)
         }
 
-        return builder.build()
+        val fingerprint = buildString {
+            append(musicState.trackKey).append('|')
+            append(musicState.isEffectivelyPlaying).append('|')
+            append(musicState.isPlaying).append('|')
+            append(musicState.artCacheKey).append('|')
+            append(effectiveStyle.ordinal).append('|')
+            append(shortCriticalText).append('|')
+            append(wantsNativeChronometer).append('|')
+            append(subText).append('|')
+            append(contentText).append('|')
+            append(progressUnit).append('|')
+            append(accentColor).append('|')
+            append(prefs.showAlbumArt).append('|')
+            append(prefs.showActionButtons).append('|')
+            append(prefs.useIconOnlyActions).append('|')
+            append(prefs.replacePrevWithDeviceSwitcher).append('|')
+            append(prefs.showOnAod).append('|')
+            append(sourceActions?.hashCode() ?: 0)
+        }
+
+        return BuiltNotification(builder.build(), fingerprint)
     }
 
     private fun addSmartTransportActions(
         builder: Notification.Builder,
         state: MusicState,
         prefs: SettingsSnapshot,
+        sourceActions: com.ross.livemedia.media.SourceMediaActions?,
     ) {
         val iconOnly = prefs.useIconOnlyActions
-        val sourceActions = artCache.getSourceActions(state.packageName)
 
         if (prefs.replacePrevWithDeviceSwitcher) {
             builder.addAction(

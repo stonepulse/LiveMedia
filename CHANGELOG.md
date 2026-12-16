@@ -2,6 +2,16 @@
 
 All notable changes in **LiveMedia Next** compared to upstream `RossSihovsk/LiveMedia` `v2.8` (`RELEASE_2.8`, commit `178e719`).
 
+## [3.2] — 2026-12-16
+
+### Fixed
+- **Notification Shade & Quick Settings Auto-Hide (Android 17/18 Compose Flexiglass):** Rewrote `QSStateListener` to detect `NotificationShade` / `QuickSettings` by window title and screen geometry instead of relying on legacy `root.childCount > 3` (which failed on Android 17/18 Compose `SceneContainer` where `childCount <= 2`); preserved existing Accessibility flags (`info.flags or ...`) and added immediate window scanning when monitoring activates.
+- **"Hide when paused → Immediately" Reliability:** Cancelled any in-flight `renderJob` and incremented `renderGeneration` upon entering pause-hide, tracked `activePauseHideOption` so switching `1 min → Immediately` replaces an active 60 s timer right away (0 ms on preference toggle, 350 ms anti-skip debounce on live pause), excluded `STATE_BUFFERING` / `STATE_CONNECTING` from `isEffectivelyPlaying`, cleanly unregistered `activeMediaController` on `STATE_STOPPED` / `NONE` / `ERROR`, and re-evaluated pause state on `onSourceNotificationRemoved`.
+- **Smooth Chip-Tap Expand/Collapse Animations & Action Button Stability:** Added `QSStateProvider.isHeadsUpOpen` detection (`NotificationShade` floating Heads-Up bounds below status bar) to freeze periodic `ProgressStyle` / `timestamp` `notify()` ticks and cancel in-flight periodic renders during chip-tap expansion and while the popup is open, with a 650 ms collapse cooldown — eliminating mid-transition button zooming/re-measuring and animation stutter.
+
+### Optimized
+- **Lower Binder IPC Overhead:** Preferred cached vector resource `smallIcon` for all known `MusicProvider` apps (no per-tick 64×64 bitmap parceling), downscaled notification `largeIcon` to 144×144 px (3.1× smaller Binder parcel), cached `Icon` objects for the progress tracker and media actions, added notification render fingerprint deduplication to skip identical `notify()` posts, and relaxed `ProgressStyle` refresh cadence to 4–8 s.
+
 ## [3.1] — 2026-12-16
 
 ### Added

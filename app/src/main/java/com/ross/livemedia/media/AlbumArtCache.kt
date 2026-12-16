@@ -366,7 +366,8 @@ class AlbumArtCache(private val context: Context) {
     }
 
     companion object {
-        private const val TARGET_ART_PX = 256
+        // 144px matches 48dp @ 3x density while cutting per-notify() Binder parcel size by 3.1x vs 256px
+        private const val TARGET_ART_PX = 144
         private const val SMALL_ICON_PX = 64
         private const val MAX_ARTWORK_ENTRIES = 3
         private const val MAX_ICON_ENTRIES = 16

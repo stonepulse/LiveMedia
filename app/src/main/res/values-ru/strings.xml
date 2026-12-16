@@ -106,7 +106,7 @@
     <string name="setting_hide_on_pause_desc">Автоматически убирать Live Update при остановке трека.</string>
     <string name="setting_hide_on_pause_immediately">Сразу</string>
     <string name="setting_hide_on_pause_1min">Через 1 мин</string>
-    <string name="setting_hide_on_pause_hint_imm">С задержкой 550 мс — островок не мигает при переключении треков.</string>
+    <string name="setting_hide_on_pause_hint_imm">С задержкой 350 мс — островок не мигает при переключении треков.</string>
     <string name="setting_hide_on_pause_hint_1min">Оставляет управление доступным ещё минуту после паузы.</string>
     <string name="setting_hide_on_other_live_update">Уступать другим Live Updates</string>
     <string name="setting_hide_on_other_live_update_desc">Скрывать при активной навигации, доставке или таймере.</string>

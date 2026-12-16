@@ -17,8 +17,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * Optimized Quick Settings / Notification Shade detector for Android 17/18 (including Dual Shade).
- * Dynamically disables accessibility event delivery when no media is active or hide-on-QS is off.
+ * Optimized Quick Settings, Notification Shade & Heads-Up Live Activity detector for Android 16–18.
+ * - Uses window titles & screen geometry (works on Android 17/18 Compose Flexiglass where root.childCount <= 2).
+ * - Distinguishes full Notification Shade / Dual Shade from tapped Heads-Up Live Activity popups so
+ *   LiveMedia can hide in the shade while freezing periodic notify() ticks during smooth chip-tap animations.
+ * - Dynamically disables event delivery when no media is active.
  */
 class QSStateListener : AccessibilityService() {
     private val logger = Logger("QSStateListener")
@@ -36,6 +39,7 @@ class QSStateListener : AccessibilityService() {
 
     override fun onDestroy() {
         QSStateProvider.updateQsState(false)
+        QSStateProvider.updateHeadsUpState(false)
         scope.cancel()
         super.onDestroy()
     }
@@ -47,14 +51,20 @@ class QSStateListener : AccessibilityService() {
         } else {
             0
         }
-        if (info.eventTypes != desiredEvents) {
+        val desiredFlags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        if (info.eventTypes != desiredEvents || info.flags != desiredFlags) {
             info.eventTypes = desiredEvents
-            info.flags = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            info.flags = desiredFlags
             serviceInfo = info
-            if (!enabled) QSStateProvider.updateQsState(false)
             if (BuildConfig.DEBUG) {
                 logger.info("QS accessibility monitoring=$enabled")
             }
+        }
+        if (enabled) {
+            scanCurrentWindows()
+        } else {
+            QSStateProvider.updateQsState(false)
+            QSStateProvider.updateHeadsUpState(false)
         }
     }
 
@@ -64,43 +74,73 @@ class QSStateListener : AccessibilityService() {
             event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) return
 
+        scanCurrentWindows()
+    }
+
+    private fun scanCurrentWindows() {
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val screenBounds = wm.currentWindowMetrics.bounds
-        val screenHeight = screenBounds.height()
-        val screenWidth = screenBounds.width()
-        var isQsOpen = false
+        val screenHeight = screenBounds.height().coerceAtLeast(1)
+        val screenWidth = screenBounds.width().coerceAtLeast(1)
 
-        for (window in windows) {
+        var shadeOpen = false
+        var headsUpOpen = false
+
+        val currentWindows = runCatching { windows }.getOrNull().orEmpty()
+        for (window in currentWindows) {
             if (window.type != AccessibilityWindowInfo.TYPE_SYSTEM) continue
-            val root = window.root ?: continue
-            val pkgName = root.packageName?.toString()
-            if (pkgName != SYSTEM_UI_PACKAGE) continue
 
             window.getBoundsInScreen(boundsScratch)
             val windowHeight = boundsScratch.height()
             val windowWidth = boundsScratch.width()
-            val childCount = root.childCount
 
-            val isClassicShade = windowHeight > screenHeight * 0.55f &&
-                windowWidth > screenWidth * 0.9f &&
-                childCount > 3
-            val isDualShadePanel = windowHeight > screenHeight * 0.45f &&
-                windowWidth > screenWidth * 0.42f &&
-                boundsScratch.top <= screenHeight * 0.12f &&
-                childCount > 4
+            // Skip tiny overlays & the thin top StatusBar strip itself
+            if (windowHeight < (screenHeight * 0.08f).toInt()) continue
 
-            if (isClassicShade || isDualShadePanel) {
-                isQsOpen = true
+            val title = window.title?.toString().orEmpty()
+            val isShadeTitle = title.equals(TITLE_NOTIFICATION_SHADE, ignoreCase = true) ||
+                title.equals(TITLE_QUICK_SETTINGS, ignoreCase = true)
+
+            val isSystemUiWindow = if (isShadeTitle) {
+                true
+            } else {
+                // Fallback for OEMs with localized or null shade titles: only fetch root node when needed
+                val root = window.root
+                val isSysUi = root?.packageName?.toString() == SYSTEM_UI_PACKAGE
+                isSysUi
+            }
+
+            if (!isSystemUiWindow) continue
+
+            val isFullOrDualShade = windowHeight > screenHeight * 0.45f &&
+                windowWidth > screenWidth * 0.42f
+
+            if (isFullOrDualShade) {
+                shadeOpen = true
+                headsUpOpen = false
                 break
+            }
+
+            // Tapped Live Activity / Heads-Up floating card sits below the status bar (e.g. 12%–42% of screen height)
+            val isFloatingHeadsUp = isShadeTitle &&
+                boundsScratch.top >= (screenHeight * 0.03f).toInt() &&
+                windowWidth > screenWidth * 0.50f &&
+                !window.isFocused
+
+            if (isFloatingHeadsUp) {
+                headsUpOpen = true
             }
         }
 
-        QSStateProvider.updateQsState(isQsOpen)
+        QSStateProvider.updateQsState(shadeOpen)
+        QSStateProvider.updateHeadsUpState(headsUpOpen)
     }
 
     override fun onInterrupt() {}
 
     companion object {
         private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+        private const val TITLE_NOTIFICATION_SHADE = "NotificationShade"
+        private const val TITLE_QUICK_SETTINGS = "QuickSettings"
     }
 }

@@ -16,7 +16,13 @@ import com.ross.livemedia.media.OutputSwitcherActivity
 import com.ross.livemedia.notification.MediaActionReceiver
 import com.ross.livemedia.storage.PillContent
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+
+private val resourceIconCache = ConcurrentHashMap<Int, Icon>()
+
+private fun cachedResourceIcon(context: Context, @DrawableRes resId: Int): Icon =
+    resourceIconCache.getOrPut(resId) { Icon.createWithResource(context, resId) }
 
 /**
  * Native Material 3 Expressive ProgressStyle (Android 16+ / API 36+).
@@ -50,7 +56,7 @@ fun buildNativeProgressStyle(
 
     return style
         .setProgressSegments(listOf(segment))
-        .setProgressTrackerIcon(Icon.createWithResource(context, R.drawable.ic_progress_thumb))
+        .setProgressTrackerIcon(cachedResourceIcon(context, R.drawable.ic_progress_thumb))
         .setProgress(currentUnits)
 }
 
@@ -250,7 +256,7 @@ private fun buildStyledAction(
     semanticAction: Int,
 ): Notification.Action {
     val builder = Notification.Action.Builder(
-        Icon.createWithResource(context, iconRes),
+        cachedResourceIcon(context, iconRes),
         title,
         pendingIntent
     )

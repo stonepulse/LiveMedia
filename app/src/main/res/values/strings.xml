@@ -106,7 +106,7 @@
     <string name="setting_hide_on_pause_desc">Dismiss the Live Update automatically when playback pauses.</string>
     <string name="setting_hide_on_pause_immediately">Immediately</string>
     <string name="setting_hide_on_pause_1min">After 1 min</string>
-    <string name="setting_hide_on_pause_hint_imm">Protected with a 550 ms debounce so skipping tracks never flickers.</string>
+    <string name="setting_hide_on_pause_hint_imm">Protected with a 350 ms debounce so skipping tracks never flickers.</string>
     <string name="setting_hide_on_pause_hint_1min">Keeps controls handy for 1 minute before hiding.</string>
     <string name="setting_hide_on_other_live_update">Yield to other Live Updates</string>
     <string name="setting_hide_on_other_live_update_desc">Step aside when navigation, delivery, or timer Live Updates are active.</string>
