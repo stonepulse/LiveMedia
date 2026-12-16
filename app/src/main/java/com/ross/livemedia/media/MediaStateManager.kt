@@ -3,97 +3,182 @@ package com.ross.livemedia.media
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.KeyEvent
+import com.ross.livemedia.R
 import com.ross.livemedia.notification.MediaNotificationListenerService
 import com.ross.livemedia.utils.Logger
 
 class MediaStateManager(
     private val context: Context,
+    private val isAppEnabled: (String) -> Boolean,
     private val onStateUpdated: (MusicState) -> Unit,
     private val noActiveMedia: () -> Unit,
 ) {
     private val logger = Logger("MediaManager")
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mediaSessionManager =
+        context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+    private val audioManager =
+        context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val listenerComponent =
+        ComponentName(context, MediaNotificationListenerService::class.java)
+
     private var activeMediaController: MediaController? = null
     private var currentState: MusicState? = null
+    private var isSessionsListenerRegistered = false
+    private var pendingKeyFallback: Runnable? = null
 
     private val mediaControllerCallback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) {
-            handleOnPlaybackStateChanged(state = state)
+            handleControllerUpdate(stateOverride = state)
         }
 
         override fun onMetadataChanged(metadata: MediaMetadata?) {
-            handleOnMetadataChanged(metadata)
+            handleControllerUpdate(metadataOverride = metadata)
+        }
+
+        override fun onSessionDestroyed() {
+            logger.info("Active media session destroyed, refreshing sessions")
+            maybeUpdateMediaController()
         }
     }
 
-    init {
+    private val activeSessionsListener =
+        MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+            updateControllersList(controllers.orEmpty())
+        }
+
+    fun start() {
         logger.info("start")
+        if (!isSessionsListenerRegistered) {
+            try {
+                mediaSessionManager.addOnActiveSessionsChangedListener(
+                    activeSessionsListener,
+                    listenerComponent,
+                    mainHandler
+                )
+                isSessionsListenerRegistered = true
+            } catch (e: SecurityException) {
+                logger.e("Notification listener permission not active yet", e)
+            }
+        }
         maybeUpdateMediaController()
+    }
+
+    fun cleanup() {
+        logger.info("cleanup")
+        pendingKeyFallback?.let { mainHandler.removeCallbacks(it) }
+        pendingKeyFallback = null
+        if (isSessionsListenerRegistered) {
+            try {
+                mediaSessionManager.removeOnActiveSessionsChangedListener(activeSessionsListener)
+            } catch (_: Exception) {
+            }
+            isSessionsListenerRegistered = false
+        }
+        activeMediaController?.unregisterCallback(mediaControllerCallback)
+        activeMediaController = null
+        currentState = null
     }
 
     fun getUpdatedMusicState(
         metadata: MediaMetadata? = null,
         state: PlaybackState? = null
     ): MusicState? {
-        activeMediaController?.let { controller ->
-            val metadata = metadata ?: controller.metadata
-            val playbackState = state ?: controller.playbackState
+        val controller = activeMediaController ?: return null
+        val resolvedMetadata = metadata ?: controller.metadata ?: return null
+        val resolvedState = state ?: controller.playbackState ?: return null
 
-            if (playbackState == null) {
-                logger.info("playbackState == null")
-
-                return null
-            }
-
-            if (playbackState.state == PlaybackState.STATE_STOPPED || playbackState.state == PlaybackState.STATE_NONE) {
-                logger.info("STATE_STOPPED")
-
-                return null
-            }
-
-            if (metadata != null) {
-                val newState = MusicState(metadata, playbackState, controller.packageName)
-                return newState
-            }
+        if (resolvedState.state == PlaybackState.STATE_STOPPED ||
+            resolvedState.state == PlaybackState.STATE_NONE ||
+            resolvedState.state == PlaybackState.STATE_ERROR
+        ) {
+            return null
         }
 
-        return null
+        return MusicState.from(
+            metadata = resolvedMetadata,
+            playbackState = resolvedState,
+            packageName = controller.packageName,
+            sessionActivity = controller.sessionActivity,
+            sessionToken = controller.sessionToken,
+            fallbackTitle = context.getString(R.string.unknown_title)
+        )
     }
 
     fun maybeUpdateMediaController() {
-        val mediaSessionManager =
-            context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
-        val componentName = ComponentName(context, MediaNotificationListenerService::class.java)
-        val controllers = mediaSessionManager.getActiveSessions(componentName)
+        val controllers = try {
+            mediaSessionManager.getActiveSessions(listenerComponent)
+        } catch (e: SecurityException) {
+            logger.e("Cannot query active media sessions", e)
+            emptyList()
+        }
+        updateControllersList(controllers)
+    }
 
-        controllers.firstOrNull().let { newController ->
-            if (newController != activeMediaController) {
+    private fun updateControllersList(controllers: List<MediaController>) {
+        val preferred = selectBestController(controllers)
+
+        if (preferred == null) {
+            if (activeMediaController != null || currentState != null) {
+                logger.info("No eligible enabled media sessions remaining")
                 activeMediaController?.unregisterCallback(mediaControllerCallback)
-                activeMediaController = newController?.also {
-                    it.registerCallback(mediaControllerCallback)
-                    logger.info("Found and registered new media controller: ${it.packageName}")
-                    pushCurrentState()
-                }
+                activeMediaController = null
+                currentState = null
+                noActiveMedia()
             }
+            return
         }
 
-        // If no controllers are found, notify that the media is stopped
-        if (controllers.isEmpty()) {
-            logger.info("No controllers are found, notify that the media is stopped")
+        val sameSession = preferred.sessionToken == activeMediaController?.sessionToken
+        if (!sameSession) {
             activeMediaController?.unregisterCallback(mediaControllerCallback)
-            activeMediaController = null
-            noActiveMedia()
+            activeMediaController = preferred
+            preferred.registerCallback(mediaControllerCallback, mainHandler)
+            logger.info("Switched active media controller to: ${preferred.packageName}")
+            handleControllerUpdate(forcePush = true)
+        } else {
+            handleControllerUpdate(forcePush = false)
         }
     }
 
+    private fun selectBestController(controllers: List<MediaController>): MediaController? {
+        if (controllers.isEmpty()) return null
+
+        val enabled = controllers.filter { ctrl ->
+            val st = ctrl.playbackState?.state ?: PlaybackState.STATE_NONE
+            isAppEnabled(ctrl.packageName) &&
+                st != PlaybackState.STATE_NONE &&
+                st != PlaybackState.STATE_STOPPED &&
+                ctrl.metadata != null
+        }
+        // Do NOT fall back to disabled apps — let noActiveMedia() clear QS monitoring and art cache!
+        if (enabled.isEmpty()) return null
+
+        enabled.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }?.let { return it }
+        enabled.firstOrNull {
+            MusicState.isTransientPlaybackState(it.playbackState?.state ?: PlaybackState.STATE_NONE)
+        }?.let { return it }
+
+        val currentToken = activeMediaController?.sessionToken
+        if (currentToken != null) {
+            enabled.firstOrNull { it.sessionToken == currentToken }?.let { return it }
+        }
+        return enabled.firstOrNull()
+    }
+
     fun handleTransportControl(action: String?) {
-        logger.info("handleTransportControl action: $action")
+        logger.info("handleTransportControl action=$action")
         if (action == null) return
 
-        // Ensure we have the latest valid controller before attempting to control it
         maybeUpdateMediaController()
 
         if (action == ACTION_OPEN_MEDIA_OUTPUT) {
@@ -101,87 +186,160 @@ class MediaStateManager(
             return
         }
 
-        activeMediaController?.transportControls?.let { controls ->
-            when (action) {
-                ACTION_PLAY_PAUSE -> if (activeMediaController?.playbackState?.state == PlaybackState.STATE_PLAYING) controls.pause() else controls.play()
-                ACTION_SKIP_TO_NEXT -> controls.skipToNext()
-                ACTION_SKIP_TO_PREVIOUS -> controls.skipToPrevious()
+        val controller = activeMediaController ?: return
+        val controls = controller.transportControls
+        val beforeStateCode = controller.playbackState?.state ?: PlaybackState.STATE_NONE
+        val beforeTrack = currentState?.trackKey
+
+        val fallbackKeyCode: Int? = when (action) {
+            ACTION_PLAY_PAUSE -> {
+                if (beforeStateCode == PlaybackState.STATE_PLAYING ||
+                    MusicState.isTransientPlaybackState(beforeStateCode)
+                ) {
+                    controls.pause()
+                    KeyEvent.KEYCODE_MEDIA_PAUSE
+                } else {
+                    controls.play()
+                    KeyEvent.KEYCODE_MEDIA_PLAY
+                }
             }
+            ACTION_SKIP_TO_NEXT -> {
+                controls.skipToNext()
+                KeyEvent.KEYCODE_MEDIA_NEXT
+            }
+            ACTION_SKIP_TO_PREVIOUS -> {
+                controls.skipToPrevious()
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            }
+            ACTION_REWIND -> {
+                controls.rewind()
+                KeyEvent.KEYCODE_MEDIA_REWIND
+            }
+            ACTION_FAST_FORWARD -> {
+                controls.fastForward()
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+            }
+            else -> null
         }
+
+        // Guarded fallback for Media3 sessions that ignore third-party transportControls and have no source PendingIntent
+        if (fallbackKeyCode != null && !MusicState.isTransientPlaybackState(beforeStateCode)) {
+            pendingKeyFallback?.let { mainHandler.removeCallbacks(it) }
+            val expectedToken = controller.sessionToken
+            val fallback = Runnable {
+                val active = activeMediaController ?: return@Runnable
+                if (active.sessionToken != expectedToken) return@Runnable
+                val nowState = active.playbackState?.state ?: PlaybackState.STATE_NONE
+                if (MusicState.isTransientPlaybackState(nowState)) return@Runnable
+                val nowTrack = currentState?.trackKey
+                val unchanged = when (action) {
+                    ACTION_PLAY_PAUSE -> nowState == beforeStateCode
+                    ACTION_SKIP_TO_NEXT, ACTION_SKIP_TO_PREVIOUS -> nowTrack == beforeTrack
+                    else -> false
+                }
+                if (unchanged) {
+                    logger.info("transportControls ignored by ${active.packageName}; dispatching media key $fallbackKeyCode")
+                    dispatchMediaKeyFallback(fallbackKeyCode)
+                }
+            }
+            pendingKeyFallback = fallback
+            mainHandler.postDelayed(fallback, 400L)
+        }
+    }
+
+    private fun dispatchMediaKeyFallback(keyCode: Int) {
+        val now = SystemClock.uptimeMillis()
+        val down = KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0)
+        val up = KeyEvent(now, now + 20L, KeyEvent.ACTION_UP, keyCode, 0)
+        audioManager.dispatchMediaKeyEvent(down)
+        audioManager.dispatchMediaKeyEvent(up)
     }
 
     private fun launchMediaOutputDialog() {
         val activePkg = activeMediaController?.packageName ?: context.packageName
         val token = activeMediaController?.sessionToken
 
-        val broadcastIntent = Intent(ACTION_SYSTEMUI_MEDIA_OUTPUT).apply {
-            setPackage(PACKAGE_SYSTEMUI)
-            putExtra(EXTRA_PACKAGE_NAME, activePkg)
-            if (token != null) {
-                putExtra(EXTRA_MEDIA_SESSION_TOKEN, token)
-            }
-        }
-
         try {
-            context.sendBroadcast(broadcastIntent)
-            logger.info("Sent LAUNCH_MEDIA_OUTPUT_DIALOG broadcast to SystemUI")
+            val intent = Intent(context, OutputSwitcherActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                putExtra(OutputSwitcherActivity.EXTRA_TARGET_PACKAGE, activePkg)
+                if (token != null) {
+                    putExtra(OutputSwitcherActivity.EXTRA_MEDIA_TOKEN, token)
+                }
+            }
+            context.startActivity(intent)
         } catch (e: Exception) {
-            logger.e("Failed sendBroadcast LAUNCH_MEDIA_OUTPUT_DIALOG", e)
+            logger.e("Trampoline OutputSwitcherActivity launch failed, using fallback broadcast", e)
+            sendSystemUiOutputBroadcast(context, activePkg, token)
         }
     }
 
-    private fun pushCurrentState() {
-        logger.info("pushCurrentState")
+    private fun handleControllerUpdate(
+        metadataOverride: MediaMetadata? = null,
+        stateOverride: PlaybackState? = null,
+        forcePush: Boolean = false
+    ) {
+        val newState = getUpdatedMusicState(metadata = metadataOverride, state = stateOverride)
 
-        val newState = getUpdatedMusicState()
+        if (newState == null) {
+            if (currentState != null) {
+                logger.info("Media became inactive/stopped, clearing state")
+                currentState = null
+                noActiveMedia()
+            }
+            return
+        }
 
-        if (newState != null && newState != currentState) {
+        if (!forcePush && newState.isRoutineHeartbeatOf(currentState)) {
+            return
+        }
+
+        if (forcePush || newState != currentState) {
+            if (currentState != null &&
+                (newState.playbackStateCode != currentState?.playbackStateCode || newState.trackKey != currentState?.trackKey)
+            ) {
+                pendingKeyFallback?.let { mainHandler.removeCallbacks(it) }
+                pendingKeyFallback = null
+            }
             currentState = newState
-            logger.info("State was updated to: $newState")
             onStateUpdated(newState)
         }
     }
-
-    private fun handleOnMetadataChanged(metadata: MediaMetadata?) {
-        val newState = getUpdatedMusicState(metadata = metadata)
-
-        logger.info("old state: $currentState")
-        logger.info("newState: $newState")
-
-        if (currentState != newState) {
-            logger.info("Some changes")
-            pushCurrentState()
-        }
-    }
-
-    private fun handleOnPlaybackStateChanged(state: PlaybackState?) {
-        logger.info("Playback state changed: ${state?.state}")
-        val newState = getUpdatedMusicState(state = state)
-
-        logger.info("old state: $currentState")
-        logger.info("newState: $newState")
-
-        if (currentState != newState) {
-            logger.info("Some changes")
-            pushCurrentState()
-        }
-    }
-
 
     companion object {
         const val ACTION_PLAY_PAUSE = "com.ross.livemedia.ACTION_PLAY_PAUSE"
         const val ACTION_SKIP_TO_NEXT = "com.ross.livemedia.ACTION_SKIP_TO_NEXT"
         const val ACTION_SKIP_TO_PREVIOUS = "com.ross.livemedia.ACTION_SKIP_TO_PREVIOUS"
+        const val ACTION_REWIND = "com.ross.livemedia.ACTION_REWIND"
+        const val ACTION_FAST_FORWARD = "com.ross.livemedia.ACTION_FAST_FORWARD"
         const val ACTION_OPEN_MEDIA_OUTPUT = "com.ross.livemedia.ACTION_OPEN_MEDIA_OUTPUT"
+
         const val REQUEST_CODE_PLAY_PAUSE = 100
         const val REQUEST_CODE_NEXT = 101
         const val REQUEST_CODE_PREVIOUS = 102
         const val REQUEST_CODE_MEDIA_OUTPUT = 103
+        const val REQUEST_CODE_REWIND = 104
+        const val REQUEST_CODE_FAST_FORWARD = 105
 
         private const val ACTION_SYSTEMUI_MEDIA_OUTPUT =
             "com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG"
         private const val PACKAGE_SYSTEMUI = "com.android.systemui"
         private const val EXTRA_PACKAGE_NAME = "package_name"
         private const val EXTRA_MEDIA_SESSION_TOKEN = "key_media_session_token"
+
+        fun sendSystemUiOutputBroadcast(
+            context: Context,
+            packageName: String,
+            token: android.media.session.MediaSession.Token?
+        ) {
+            val broadcastIntent = Intent(ACTION_SYSTEMUI_MEDIA_OUTPUT).apply {
+                setPackage(PACKAGE_SYSTEMUI)
+                putExtra(EXTRA_PACKAGE_NAME, packageName)
+                if (token != null) {
+                    putExtra(EXTRA_MEDIA_SESSION_TOKEN, token)
+                }
+            }
+            runCatching { context.sendBroadcast(broadcastIntent) }
+        }
     }
 }

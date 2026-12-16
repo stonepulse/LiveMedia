@@ -5,20 +5,112 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 
 enum class PillContent {
-    TITLE, ELAPSED, REMAINING
+    TITLE_THEN_CHRONO,
+    TITLE,
+    ELAPSED,
+    REMAINING
+}
+
+enum class NotificationCardStyle {
+    PROGRESS,
+    METRIC,
+    COMPACT
 }
 
 enum class HideOnPauseOption {
-    IMMEDIATELY, ONE_MINUTE
+    IMMEDIATELY,
+    ONE_MINUTE
 }
+
+enum class AppThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
+}
+
+data class SettingsSnapshot(
+    val notificationStyle: NotificationCardStyle,
+    val showAlbumArt: Boolean,
+    val useDynamicColor: Boolean,
+    val showArtistName: Boolean,
+    val showAlbumName: Boolean,
+    val showActionButtons: Boolean,
+    val useIconOnlyActions: Boolean,
+    val replacePrevWithDeviceSwitcher: Boolean,
+    val showProgress: Boolean,
+    val showMusicProvider: Boolean,
+    val showTimestamp: Boolean,
+    val showOnAod: Boolean,
+    val hideNotificationOnQsOpen: Boolean,
+    val hideNotificationOnOtherLiveUpdate: Boolean,
+    val pillContent: PillContent,
+    val isScrollEnabled: Boolean,
+    val hideNotificationOnPause: Boolean,
+    val hideOnPauseOption: HideOnPauseOption,
+    val appThemeMode: AppThemeMode,
+    val disabledPackages: Set<String>,
+)
 
 class StorageHelper(context: Context) {
     private val preferences: SharedPreferences =
         context.getSharedPreferences("NotificationPrefs", Context.MODE_PRIVATE)
 
+    fun registerListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun unregisterListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        preferences.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun readSnapshot(): SettingsSnapshot = SettingsSnapshot(
+        notificationStyle = notificationStyle,
+        showAlbumArt = showAlbumArt,
+        useDynamicColor = useDynamicColor,
+        showArtistName = showArtistName,
+        showAlbumName = showAlbumName,
+        showActionButtons = showActionButtons,
+        useIconOnlyActions = useIconOnlyActions,
+        replacePrevWithDeviceSwitcher = replacePrevWithDeviceSwitcher,
+        showProgress = showProgress,
+        showMusicProvider = showMusicProvider,
+        showTimestamp = showTimestamp,
+        showOnAod = showOnAod,
+        hideNotificationOnQsOpen = hideNotificationOnQsOpen,
+        hideNotificationOnOtherLiveUpdate = hideNotificationOnOtherLiveUpdate,
+        pillContent = pillContent,
+        isScrollEnabled = isScrollEnabled,
+        hideNotificationOnPause = hideNotificationOnPause,
+        hideOnPauseOption = hideOnPauseOption,
+        appThemeMode = appThemeMode,
+        disabledPackages = disabledPackages,
+    )
+
+    var appThemeMode: AppThemeMode
+        get() = runCatching {
+            AppThemeMode.valueOf(
+                preferences.getString(KEY_APP_THEME_MODE, AppThemeMode.SYSTEM.name)
+                    ?: AppThemeMode.SYSTEM.name
+            )
+        }.getOrDefault(AppThemeMode.SYSTEM)
+        set(value) = preferences.edit { putString(KEY_APP_THEME_MODE, value.name) }
+
+    var notificationStyle: NotificationCardStyle
+        get() = runCatching {
+            NotificationCardStyle.valueOf(
+                preferences.getString(KEY_NOTIFICATION_STYLE, NotificationCardStyle.PROGRESS.name)
+                    ?: NotificationCardStyle.PROGRESS.name
+            )
+        }.getOrDefault(NotificationCardStyle.PROGRESS)
+        set(value) = preferences.edit { putString(KEY_NOTIFICATION_STYLE, value.name) }
+
     var showAlbumArt: Boolean
         get() = preferences.getBoolean(KEY_SHOW_ALBUM_ART, DEFAULT_VALUE)
         set(value) = preferences.edit { putBoolean(KEY_SHOW_ALBUM_ART, value) }
+
+    var useDynamicColor: Boolean
+        get() = preferences.getBoolean(KEY_USE_DYNAMIC_COLOR, true)
+        set(value) = preferences.edit { putBoolean(KEY_USE_DYNAMIC_COLOR, value) }
 
     var showArtistName: Boolean
         get() = preferences.getBoolean(KEY_SHOW_ARTIST_NAME, DEFAULT_VALUE)
@@ -32,6 +124,10 @@ class StorageHelper(context: Context) {
         get() = preferences.getBoolean(KEY_SHOW_ACTION_BUTTONS, DEFAULT_VALUE)
         set(value) = preferences.edit { putBoolean(KEY_SHOW_ACTION_BUTTONS, value) }
 
+    var useIconOnlyActions: Boolean
+        get() = preferences.getBoolean(KEY_USE_ICON_ONLY_ACTIONS, true)
+        set(value) = preferences.edit { putBoolean(KEY_USE_ICON_ONLY_ACTIONS, value) }
+
     var replacePrevWithDeviceSwitcher: Boolean
         get() = preferences.getBoolean(KEY_REPLACE_PREV_WITH_DEVICE_SWITCHER, false)
         set(value) = preferences.edit { putBoolean(KEY_REPLACE_PREV_WITH_DEVICE_SWITCHER, value) }
@@ -44,10 +140,13 @@ class StorageHelper(context: Context) {
         get() = preferences.getBoolean(KEY_SHOW_MUSIC_PROVIDER_NAME, DEFAULT_VALUE)
         set(value) = preferences.edit { putBoolean(KEY_SHOW_MUSIC_PROVIDER_NAME, value) }
 
-    //False is the default value only for this field
     var showTimestamp: Boolean
         get() = preferences.getBoolean(KEY_SHOW_TIMESTAMP, false)
         set(value) = preferences.edit { putBoolean(KEY_SHOW_TIMESTAMP, value) }
+
+    var showOnAod: Boolean
+        get() = preferences.getBoolean(KEY_SHOW_ON_AOD, false)
+        set(value) = preferences.edit { putBoolean(KEY_SHOW_ON_AOD, value) }
 
     var hideNotificationOnQsOpen: Boolean
         get() = preferences.getBoolean(KEY_HIDE_NOTIFICATION_ON_QS_OPEN, false)
@@ -62,10 +161,12 @@ class StorageHelper(context: Context) {
         set(value) = preferences.edit { putBoolean(KEY_ACCESSIBILITY_PERMISSION_SKIPPED, value) }
 
     var pillContent: PillContent
-        get() = PillContent.valueOf(
-            preferences.getString(KEY_PILL_CONTENT, PillContent.TITLE.name)
-                ?: PillContent.TITLE.name
-        )
+        get() = runCatching {
+            PillContent.valueOf(
+                preferences.getString(KEY_PILL_CONTENT, PillContent.TITLE_THEN_CHRONO.name)
+                    ?: PillContent.TITLE_THEN_CHRONO.name
+            )
+        }.getOrDefault(PillContent.TITLE_THEN_CHRONO)
         set(value) = preferences.edit { putString(KEY_PILL_CONTENT, value.name) }
 
     var isScrollEnabled: Boolean
@@ -77,48 +178,46 @@ class StorageHelper(context: Context) {
         set(value) = preferences.edit { putBoolean(KEY_HIDE_NOTIFICATION_ON_PAUSE, value) }
 
     var hideOnPauseOption: HideOnPauseOption
-        get() = HideOnPauseOption.valueOf(
-            preferences.getString(KEY_HIDE_ON_PAUSE_OPTION, HideOnPauseOption.IMMEDIATELY.name)
-                ?: HideOnPauseOption.IMMEDIATELY.name
-        )
+        get() = runCatching {
+            HideOnPauseOption.valueOf(
+                preferences.getString(KEY_HIDE_ON_PAUSE_OPTION, HideOnPauseOption.IMMEDIATELY.name)
+                    ?: HideOnPauseOption.IMMEDIATELY.name
+            )
+        }.getOrDefault(HideOnPauseOption.IMMEDIATELY)
         set(value) = preferences.edit { putString(KEY_HIDE_ON_PAUSE_OPTION, value.name) }
 
     var disabledPackages: Set<String>
-        get() = preferences.getStringSet(KEY_DISABLED_PACKAGES, emptySet()) ?: emptySet()
-        set(value) = preferences.edit { putStringSet(KEY_DISABLED_PACKAGES, value) }
+        get() = preferences.getStringSet(KEY_DISABLED_PACKAGES, emptySet())?.toSet() ?: emptySet()
+        set(value) = preferences.edit { putStringSet(KEY_DISABLED_PACKAGES, value.toSet()) }
 
-    fun isAppEnabled(packageName: String): Boolean {
-        return !disabledPackages.contains(packageName)
-    }
+    fun isAppEnabled(packageName: String): Boolean = !disabledPackages.contains(packageName)
 
     fun setAppEnabled(packageName: String, enabled: Boolean) {
         val current = disabledPackages.toMutableSet()
-        if (enabled) {
-            current.remove(packageName)
-        } else {
-            current.add(packageName)
-        }
+        if (enabled) current.remove(packageName) else current.add(packageName)
         disabledPackages = current
     }
 
     fun setAllAppsEnabled(packageNames: List<String>, enabled: Boolean) {
-        if (enabled) {
-            disabledPackages = emptySet()
-        } else {
-            disabledPackages = packageNames.toSet()
-        }
+        val current = disabledPackages.toMutableSet()
+        if (enabled) current.removeAll(packageNames.toSet()) else current.addAll(packageNames)
+        disabledPackages = current
     }
 
-
     companion object {
+        private const val KEY_APP_THEME_MODE = "app_theme_mode"
+        private const val KEY_NOTIFICATION_STYLE = "notification_card_style"
         private const val KEY_SHOW_ALBUM_ART = "show_album_art"
+        private const val KEY_USE_DYNAMIC_COLOR = "use_dynamic_color"
         private const val KEY_SHOW_ARTIST_NAME = "show_artist_name"
         private const val KEY_SHOW_ALBUM_NAME = "show_album_name"
         private const val KEY_SHOW_ACTION_BUTTONS = "show_action_buttons"
+        private const val KEY_USE_ICON_ONLY_ACTIONS = "use_icon_only_actions"
         private const val KEY_REPLACE_PREV_WITH_DEVICE_SWITCHER = "replace_prev_with_device_switcher"
         private const val KEY_SHOW_PROGRESS = "show_progress"
         private const val KEY_SHOW_TIMESTAMP = "show_song_timestamp"
         private const val KEY_SHOW_MUSIC_PROVIDER_NAME = "show_music_provider"
+        private const val KEY_SHOW_ON_AOD = "show_on_aod"
         private const val KEY_HIDE_NOTIFICATION_ON_QS_OPEN = "hide_notification_on_qs_open"
         private const val KEY_HIDE_NOTIFICATION_ON_OTHER_LIVE_UPDATE = "hide_notification_on_other_live_update"
         private const val KEY_ACCESSIBILITY_PERMISSION_SKIPPED = "accessibility_permission_skipped"

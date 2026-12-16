@@ -16,14 +16,23 @@ class LockScreenManager(
 ) {
     private val lockStateReceiver = LockStateReceiver()
     private val logger = Logger(TAG)
+    private var isRegistered = false
 
     init {
-        logger.info("start and registerReceiver lockStateReceiver")
+        logger.info("registerReceiver lockStateReceiver")
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
         }
-        context.registerReceiver(lockStateReceiver, filter)
+        context.registerReceiver(lockStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        isRegistered = true
+    }
+
+    fun cleanup() {
+        if (isRegistered) {
+            runCatching { context.unregisterReceiver(lockStateReceiver) }
+            isRegistered = false
+        }
     }
 
     fun isScreenUnlocked(): Boolean {
@@ -35,12 +44,11 @@ class LockScreenManager(
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
-                    logger.info("Screen OFF broadcast received.")
+                    logger.info("Screen OFF broadcast received")
                     deviceLocked()
                 }
-
                 Intent.ACTION_USER_PRESENT -> {
-                    logger.info("User PRESENT broadcast received.")
+                    logger.info("User PRESENT broadcast received")
                     deviceUnlocked()
                 }
             }

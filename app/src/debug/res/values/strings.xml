@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LiveMedia Next</string>
+    <string name="notification_listener_label">LiveMedia Next Listener</string>
+    <string name="accessibility_service_label">LiveMedia Next QS Detector</string>
+</resources>

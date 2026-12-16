@@ -1,50 +1,100 @@
 package com.ross.livemedia.qs
 
 import android.accessibilityservice.AccessibilityService
-import android.util.Log
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Context
+import android.graphics.Rect
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
+import com.ross.livemedia.BuildConfig
+import com.ross.livemedia.utils.Logger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
-private const val TAG = "SystemUiStateService"
-
+/**
+ * Optimized Quick Settings / Notification Shade detector for Android 17/18 (including Dual Shade).
+ * Dynamically disables accessibility event delivery when no media is active or hide-on-QS is off.
+ */
 class QSStateListener : AccessibilityService() {
+    private val logger = Logger("QSStateListener")
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val boundsScratch = Rect()
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        scope.launch {
+            QSStateProvider.isMonitoringNeeded.collectLatest { needed ->
+                applyEventMask(needed)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        QSStateProvider.updateQsState(false)
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun applyEventMask(enabled: Boolean) {
+        val info = serviceInfo ?: return
+        val desiredEvents = if (enabled) {
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        } else {
+            0
+        }
+        if (info.eventTypes != desiredEvents) {
+            info.eventTypes = desiredEvents
+            info.flags = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            serviceInfo = info
+            if (!enabled) QSStateProvider.updateQsState(false)
+            if (BuildConfig.DEBUG) {
+                logger.info("QS accessibility monitoring=$enabled")
+            }
+        }
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
+        if (event == null || !QSStateProvider.isMonitoringNeeded.value) return
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) return
 
-        val windows = windows
+        val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val screenBounds = wm.currentWindowMetrics.bounds
+        val screenHeight = screenBounds.height()
+        val screenWidth = screenBounds.width()
         var isQsOpen = false
 
         for (window in windows) {
-            if (window.root == null) continue
-            val pkgName = window.root?.packageName?.toString()
-            if (pkgName == SYSTEM_UI_PACKAGE) {
-                val displayMetrics = resources.displayMetrics
-                val screenHeight = displayMetrics.heightPixels
+            if (window.type != AccessibilityWindowInfo.TYPE_SYSTEM) continue
+            val root = window.root ?: continue
+            val pkgName = root.packageName?.toString()
+            if (pkgName != SYSTEM_UI_PACKAGE) continue
 
-                val outBounds = android.graphics.Rect()
-                window.getBoundsInScreen(outBounds)
+            window.getBoundsInScreen(boundsScratch)
+            val windowHeight = boundsScratch.height()
+            val windowWidth = boundsScratch.width()
+            val childCount = root.childCount
 
-                val windowHeight = outBounds.height()
-                val windowWidth = outBounds.width()
-                val screenWidth = displayMetrics.widthPixels
-                val childCount = window.root?.childCount ?: 0
+            val isClassicShade = windowHeight > screenHeight * 0.55f &&
+                windowWidth > screenWidth * 0.9f &&
+                childCount > 3
+            val isDualShadePanel = windowHeight > screenHeight * 0.45f &&
+                windowWidth > screenWidth * 0.42f &&
+                boundsScratch.top <= screenHeight * 0.12f &&
+                childCount > 4
 
-                // QS/Notification shade is a complex view with multiple children (header, QS tiles, notifications, etc).
-                // Screen overlays like Screenshot UI usually have a simpler hierarchy (e.g., childCount = 1).
-                if (windowHeight > screenHeight / 2 && 
-                    windowWidth > screenWidth * 0.9 && 
-                    childCount > 2
-                ) {
-                    isQsOpen = true
-                }
+            if (isClassicShade || isDualShadePanel) {
+                isQsOpen = true
                 break
             }
         }
 
-        Log.d(TAG, "Is QS opened: $isQsOpen")
         QSStateProvider.updateQsState(isQsOpen)
     }
 

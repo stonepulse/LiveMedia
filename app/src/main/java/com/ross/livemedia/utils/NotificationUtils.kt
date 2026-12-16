@@ -1,55 +1,202 @@
 package com.ross.livemedia.utils
 
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
-import androidx.core.app.NotificationCompat
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.os.SystemClock
+import androidx.annotation.DrawableRes
+import androidx.annotation.RequiresApi
+import com.ross.livemedia.R
+import com.ross.livemedia.media.MediaStateManager
+import com.ross.livemedia.media.MusicState
+import com.ross.livemedia.notification.MediaActionReceiver
+import com.ross.livemedia.storage.PillContent
+import java.time.Duration
+import kotlin.math.abs
 
-fun buildBaseProgressStyle(duration: Long, position: Long): NotificationCompat.ProgressStyle {
-    val playedColor = Color.valueOf(236f / 255f, 183f / 255f, 255f / 255f, 1f).toArgb()
-    val remainingColor = Color.LTGRAY
-    val pointColor = Color.GRAY
+/**
+ * Native Material 3 Expressive ProgressStyle (Android 16+ / API 36+).
+ * Uses setStyledByProgress(true) + a single segment + setProgress(...) so SystemUI
+ * handles smooth native animation and theme-adaptive styling automatically.
+ */
+fun buildNativeProgressStyle(
+    context: Context,
+    durationMs: Long,
+    positionMs: Long,
+    accentColor: Int?,
+    isIndeterminate: Boolean,
+): Notification.ProgressStyle {
+    val style = Notification.ProgressStyle()
+        .setStyledByProgress(true)
 
-    val clampedPosition = position.coerceIn(0, duration)
-    val playedPercent =
-        if (duration > 0) ((clampedPosition.toFloat() / duration) * 100).coerceIn(
-            0f,
-            100f
-        ) else 0f
-    val remainingPercent = 100 - playedPercent
+    if (isIndeterminate || durationMs <= 0L) {
+        return style.setProgressIndeterminate(true)
+    }
 
-    val segments = listOf(
-        NotificationCompat.ProgressStyle.Segment(playedPercent.toInt()).setColor(playedColor),
-        NotificationCompat.ProgressStyle.Segment(remainingPercent.toInt())
-            .setColor(remainingColor)
-    )
+    val totalUnits = (durationMs / 1000L).coerceIn(1L, 86_400L).toInt()
+    val currentUnits = (positionMs / 1000L).coerceIn(0L, totalUnits.toLong()).toInt()
 
-    val points = listOf(
-        NotificationCompat.ProgressStyle.Point(playedPercent.toInt()).setColor(pointColor)
-    )
+    val segment = Notification.ProgressStyle.Segment(totalUnits).apply {
+        if (accentColor != null) {
+            setColor(accentColor)
+        } else if (Build.VERSION.SDK_INT >= 37) {
+            setSemanticStyle(Notification.SEMANTIC_STYLE_INFO)
+        }
+    }
 
-    return NotificationCompat.ProgressStyle()
-        .setProgressSegments(segments)
-        .setProgressPoints(points)
+    return style
+        .setProgressSegments(listOf(segment))
+        .setProgressTrackerIcon(Icon.createWithResource(context, R.drawable.ic_progress_thumb))
+        .setProgress(currentUnits)
 }
 
-fun buildBaseBigTextStyle() = NotificationCompat.BigTextStyle()
+/**
+ * Native Android 17/18 MetricStyle (API 37+) with live system-ticked TimeDifference metrics
+ * and paused-state support on the notification card, status bar chip, and AOD.
+ */
+@RequiresApi(37)
+fun buildNativeMetricStyle(
+    context: Context,
+    state: MusicState,
+    positionMs: Long,
+    pillContent: PillContent,
+    allowCriticalMetricInChip: Boolean,
+): Notification.MetricStyle {
+    val nowElapsed = SystemClock.elapsedRealtime()
+    val durationMs = state.duration
+    val isNormalSpeed = abs(state.playbackSpeed - 1f) < 0.01f
+    val isLive = state.isLiveStream
 
-fun <T> createAction(
-    icon: Int,
+    val style = Notification.MetricStyle()
+
+    if (isLive) {
+        val liveMetric = Notification.Metric(
+            Notification.Metric.FixedText(
+                context.getString(if (state.isEffectivelyPlaying) R.string.metric_live else R.string.metric_paused)
+            ),
+            context.getString(R.string.metric_elapsed),
+            Notification.SEMANTIC_STYLE_INFO
+        )
+        style.addMetric(liveMetric)
+        style.setCriticalMetric(if (allowCriticalMetricInChip) 0 else Notification.MetricStyle.METRIC_INDEX_NONE)
+        return style
+    }
+
+    val remainingMs = (durationMs - positionMs).coerceAtLeast(0L)
+    val preferRemainingPrimary = pillContent == PillContent.REMAINING
+
+    val elapsedMetricValue: Notification.Metric.MetricValue = when {
+        state.isPlaying && isNormalSpeed -> Notification.Metric.TimeDifference.forStopwatch(
+            nowElapsed - positionMs,
+            Notification.Metric.TimeDifference.FORMAT_CHRONOMETER
+        )
+        !state.isEffectivelyPlaying -> Notification.Metric.TimeDifference.forPausedStopwatch(
+            Duration.ofMillis(positionMs),
+            Notification.Metric.TimeDifference.FORMAT_CHRONOMETER
+        )
+        else -> Notification.Metric.FixedText(formatTime(positionMs))
+    }
+
+    val remainingMetricValue: Notification.Metric.MetricValue = when {
+        state.isPlaying && isNormalSpeed -> Notification.Metric.TimeDifference.forTimer(
+            nowElapsed + remainingMs,
+            Notification.Metric.TimeDifference.FORMAT_CHRONOMETER
+        )
+        !state.isEffectivelyPlaying -> Notification.Metric.TimeDifference.forPausedTimer(
+            Duration.ofMillis(remainingMs),
+            Notification.Metric.TimeDifference.FORMAT_CHRONOMETER
+        )
+        else -> Notification.Metric.FixedText(formatTime(remainingMs))
+    }
+
+    val elapsedMetric = Notification.Metric(
+        elapsedMetricValue,
+        context.getString(R.string.metric_elapsed)
+    )
+    val remainingMetric = Notification.Metric(
+        remainingMetricValue,
+        context.getString(R.string.metric_remaining)
+    )
+    val durationMetric = Notification.Metric(
+        Notification.Metric.FixedText(formatTime(durationMs)),
+        context.getString(R.string.metric_duration)
+    )
+
+    if (preferRemainingPrimary) {
+        style.addMetric(remainingMetric)
+        style.addMetric(elapsedMetric)
+    } else {
+        style.addMetric(elapsedMetric)
+        style.addMetric(remainingMetric)
+    }
+
+    if (!isNormalSpeed) {
+        val speedLabel = String.format(java.util.Locale.US, "%.2gx", state.playbackSpeed)
+        style.addMetric(
+            Notification.Metric(
+                Notification.Metric.FixedText(speedLabel),
+                context.getString(R.string.metric_speed),
+                Notification.SEMANTIC_STYLE_INFO
+            )
+        )
+    } else {
+        style.addMetric(durationMetric)
+    }
+
+    style.setCriticalMetric(
+        if (allowCriticalMetricInChip) 0 else Notification.MetricStyle.METRIC_INDEX_NONE
+    )
+    return style
+}
+
+fun buildBaseBigTextStyle(): Notification.BigTextStyle = Notification.BigTextStyle()
+
+/**
+ * Builds a native Notification.Action using either the player's own trusted PendingIntent
+ * (extracted from its MediaStyle notification — 100% reliable on Media3 apps like Qobuz)
+ * or our BroadcastReceiver fallback, while applying Android 17/18 M3 Expressive
+ * STYLE_ICON_ONLY, EMPHASIS_PRIMARY/SECONDARY, and semantic action hints.
+ */
+fun createNativeMediaAction(
+    context: Context,
+    @DrawableRes iconRes: Int,
     title: String,
     action: String,
     requestCode: Int,
-    packageContext: Context,
-    cls: Class<T>,
-): NotificationCompat.Action {
-    val intent = Intent(packageContext, cls).setAction(action)
-    val pendingIntent = PendingIntent.getService(
-        packageContext,
-        requestCode,
-        intent,
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    iconOnly: Boolean,
+    primaryEmphasis: Boolean,
+    directPendingIntent: PendingIntent? = null,
+    semanticAction: Int = Notification.Action.SEMANTIC_ACTION_NONE,
+): Notification.Action {
+    val pendingIntent = directPendingIntent ?: run {
+        val intent = Intent(context, MediaActionReceiver::class.java).apply {
+            this.action = action
+        }
+        PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+    }
+    val builder = Notification.Action.Builder(
+        Icon.createWithResource(context, iconRes),
+        title,
+        pendingIntent
     )
-    return NotificationCompat.Action(icon, title, pendingIntent)
+    if (semanticAction != Notification.Action.SEMANTIC_ACTION_NONE) {
+        builder.setSemanticAction(semanticAction)
+    }
+    if (Build.VERSION.SDK_INT >= 37) {
+        builder.setStyleHint(
+            if (iconOnly) Notification.Action.STYLE_ICON_ONLY else Notification.Action.STYLE_AUTO
+        )
+        builder.setEmphasisHint(
+            if (primaryEmphasis) Notification.Action.EMPHASIS_PRIMARY else Notification.Action.EMPHASIS_SECONDARY
+        )
+    }
+    return builder.build()
 }

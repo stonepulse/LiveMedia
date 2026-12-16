@@ -10,7 +10,7 @@ enum class MusicProvider(
     UNKNOWN(
         "Unknown Player",
         "unknown.package",
-        R.drawable.apple_music
+        R.drawable.ic_music_note_rounded
     ),
     SPOTIFY(
         "Spotify",
