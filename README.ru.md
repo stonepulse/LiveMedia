@@ -10,6 +10,8 @@
   <p>
     <a href="README.md">🇺🇸 <strong>Read in English</strong></a>
     &nbsp;•&nbsp;
+    <a href="https://github.com/stonepulse/LiveMedia/releases/latest">📦 <strong>Скачать APK (Releases)</strong></a>
+    &nbsp;•&nbsp;
     <a href="#-изменения-и-преимущества-относительно-исходного-livemedia-v28">Сравнение с оригиналом</a>
     &nbsp;•&nbsp;
     <a href="#-замеры-памяти-и-производительности">Замеры памяти</a>
@@ -21,7 +23,7 @@
     <img src="https://img.shields.io/badge/Android-16%20–%2018%20(API%2036–37)-3B76F6?style=flat-square&logo=android&logoColor=white" alt="Android 16-18" />
     <img src="https://img.shields.io/badge/Дизайн-Material%203%20Expressive-68A9FF?style=flat-square" alt="Material 3 Expressive" />
     <img src="https://img.shields.io/badge/Kotlin-2.3.20%20%7C%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin Compose" />
-    <img src="https://img.shields.io/badge/Release%20APK-2.2%20МБ%20(R8)-1E8E3E?style=flat-square" alt="Release APK 2.2 МБ" />
+    <a href="https://github.com/stonepulse/LiveMedia/releases/latest"><img src="https://img.shields.io/badge/Release%20APK-2.3%20МБ%20(R8)-1E8E3E?style=flat-square" alt="Release APK 2.3 МБ" /></a>
     <img src="https://img.shields.io/badge/Форк-RossSihovsk%2FLiveMedia-555?style=flat-square&logo=github" alt="Форк RossSihovsk/LiveMedia" />
   </p>
 </div>
@@ -34,17 +36,67 @@
 
 ## ✨ Визуальный обзор
 
+### Раскрытое уведомление Live Activity (при нажатии на островок в статус-баре, Dark & Light)
+
 <table>
   <tr>
-    <td align="center" width="46%">
-      <img src="docs/assets/settings_dark.png" width="310" alt="Настройки LiveMedia Next в стиле Material 3 Expressive на Pixel 11 Pro XL" />
+    <td align="center" width="50%">
+      <img src="docs/assets/live_activity_dark.png" width="270" alt="Раскрытая карточка Live Activity в тёмной теме на Pixel 11 Pro XL" />
       <br />
-      <sub><b>Material 3 Expressive настройки и Live-превью в реальном времени</b><br />Скриншот с Google Pixel 11 Pro XL (Android 18 Beta 1)</sub>
+      <sub><b>Тёмная тема — раскрытая карточка Live Update</b></sub>
     </td>
-    <td align="center" width="54%">
-      <img src="docs/assets/icon_showcase.png" width="420" alt="Адаптивная иконка LiveMedia Next в 4 режимах" />
+    <td align="center" width="50%">
+      <img src="docs/assets/live_activity_light.png" width="270" alt="Раскрытая карточка Live Activity в светлой теме на Pixel 11 Pro XL" />
       <br />
-      <sub><b>Адаптивная иконка в стиле Google Pixel (Light, Dark и Minimal)</b><br />Чистый белый фон с капсулой Live-островка и монохромными <code>evenOdd</code>-вырезами</sub>
+      <sub><b>Светлая тема — раскрытая карточка Live Update</b></sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <sub>Снято на <b>Google Pixel 11 Pro XL (Android 18 Beta 1)</b>: динамическая иконка исходного плеера (<code>smallIcon</code>), HSV-акцент из обложки, вертикальный ползунок-пилюля в <code>ProgressStyle</code> и кнопки API 37 <code>STYLE_ICON_ONLY</code> с акцентной пилюлей Play/Pause.</sub>
+</p>
+
+### Настройки Material 3 Expressive и Live-превью в реальном времени (Dark & Light)
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/assets/settings_dark.png" width="240" alt="Настройки LiveMedia Next в тёмной теме с Live-превью" />
+      <br />
+      <sub><b>Тёмная тема + Live-превью</b><br />Интерактивный предпросмотр островка и карточки</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/settings_light.png" width="240" alt="Настройки LiveMedia Next в светлой теме с Live-превью" />
+      <br />
+      <sub><b>Светлая тема + Live-превью</b><br />Светлая палитра Material You и переключение стилей</sub>
+    </td>
+    <td align="center" width="34%">
+      <img src="docs/assets/settings_more_light.png" width="240" alt="Умная видимость и выбор темы в LiveMedia Next" />
+      <br />
+      <sub><b>Умная видимость и тема приложения</b><br />Выбор Системная / Светлая / Тёмная и правила</sub>
+    </td>
+  </tr>
+</table>
+
+### Выбор медиаплееров и адаптивная иконка в стиле Google Pixel (4 режима)
+
+<table>
+  <tr>
+    <td align="center" width="30%">
+      <img src="docs/assets/app_selection_dark.png" width="220" alt="Выбор медиаплееров в тёмной теме" />
+      <br />
+      <sub><b>Выбор плееров (Dark)</b><br />Автоопределение плееров и фильтры</sub>
+    </td>
+    <td align="center" width="30%">
+      <img src="docs/assets/app_selection_light.png" width="220" alt="Выбор медиаплееров в светлой теме" />
+      <br />
+      <sub><b>Выбор плееров (Light)</b><br />Ленивый кэш иконок на IO и поиск</sub>
+    </td>
+    <td align="center" width="40%">
+      <img src="docs/assets/icon_showcase.png" width="320" alt="Адаптивная иконка LiveMedia Next в стиле Google Pixel в 4 режимах" />
+      <br />
+      <sub><b>Адаптивная иконка Google Pixel</b><br />Light, Dark, Minimal Light и Minimal Dark</sub>
     </td>
   </tr>
 </table>
@@ -67,7 +119,7 @@
 | **Светлая и тёмная тема** | Захардкоженные `Color(0xFF121212)` / `Color.White`, нет `values-night` | **Material 3 Expressive** с темами **Системная / Светлая / Тёмная** + **Material You Dynamic Color** + **Edge-to-Edge** |
 | **UX настроек** | Плоский неструктурированный список тумблеров | **Интерактивное Live-превью** островка и карточки + **ранжированные секции** + **логика зависимостей** (скрытие и блокировка неактуальных опций) |
 | **Выбор медиаплееров** | Сканирование и декодирование иконок всех приложений при старте в UI-потоке | **Ленивая загрузка + `LruCache(48)` на `Dispatchers.IO`** + автоопределение плееров (`MediaBrowserService` + `CATEGORY_AUDIO`/`VIDEO`) + фильтры **Плееры / Все / Активные** |
-| **Размер и зависимости** | Лишние `Glide`, `material-icons-extended`, `localbroadcastmanager`, устаревший `androidx.media` | **Чистый стек Compose + Core-KTX**, R8 + `shrinkResources` → **2.2 МБ Release APK** |
+| **Размер и зависимости** | Лишние `Glide`, `material-icons-extended`, `localbroadcastmanager`, устаревший `androidx.media` | **Чистый стек Compose + Core-KTX**, R8 + `shrinkResources` → **2.3 МБ Release APK** |
 | **Локализация** | Частичные переводы без русского | **Полные идиоматичные русский и английский языки (`ru` / `en`)** без захардкоженных строк |
 
 ---
@@ -116,11 +168,18 @@ flowchart LR
 
 ## 🛠️ Сборка и установка
 
-### Требования
+### Вариант 1: Скачать подписанный Release APK (рекомендуется)
+Скачайте актуальную сборку напрямую со страницы **[GitHub Releases](https://github.com/stonepulse/LiveMedia/releases/latest)**:
+- **Package ID:** `com.ross.livemedia` *(если ранее был установлен оригинальный `LiveMedia`, предварительно удалите его из-за другой подписи)*
+- **Параметры APK:** `2.3 МБ`, минификация R8 и очистка ресурсов, выравнивание страниц **16 КБ**, подпись **APK Signature Scheme v3 (RSA-4096)**
+
+### Вариант 2: Сборка из исходников
+
+#### Требования
 - **Android 16+** (`minSdk = 36`), оптимизировано для **Android 17 / 18 (API 37)** на Google Pixel
 - **JDK 17** и **Android SDK Platform 37.0**
 
-### Команды сборки
+#### Команды сборки
 Debug-сборка использует суффикс пакета `.next` (`com.ross.livemedia.next`, имя **LiveMedia Next**), поэтому её можно устанавливать и тестировать параллельно с оригинальным `LiveMedia`:
 
 ```bash
@@ -131,7 +190,7 @@ cd LiveMedia
 # Собрать debug APK (ставится рядом с оригиналом)
 ./gradlew :app:assembleDebug
 
-# Собрать минифицированный release APK (R8, 2.2 МБ)
+# Собрать минифицированный release APK (R8, 2.3 МБ)
 ./gradlew :app:assembleRelease
 ```
 

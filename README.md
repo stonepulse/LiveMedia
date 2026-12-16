@@ -10,6 +10,8 @@
   <p>
     <a href="README.ru.md">🇷🇺 <strong>Читать на русском</strong></a>
     &nbsp;•&nbsp;
+    <a href="https://github.com/stonepulse/LiveMedia/releases/latest">📦 <strong>Download APK (Releases)</strong></a>
+    &nbsp;•&nbsp;
     <a href="#-whats-new-vs-upstream-livemedia-v28">What's New vs Upstream</a>
     &nbsp;•&nbsp;
     <a href="#-memory--performance-benchmarks">Benchmarks</a>
@@ -21,7 +23,7 @@
     <img src="https://img.shields.io/badge/Android-16%20–%2018%20(API%2036–37)-3B76F6?style=flat-square&logo=android&logoColor=white" alt="Android 16-18" />
     <img src="https://img.shields.io/badge/Design-Material%203%20Expressive-68A9FF?style=flat-square" alt="Material 3 Expressive" />
     <img src="https://img.shields.io/badge/Kotlin-2.3.20%20%7C%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin Compose" />
-    <img src="https://img.shields.io/badge/Release%20APK-2.2%20MB%20(R8)-1E8E3E?style=flat-square" alt="Release APK 2.2 MB" />
+    <a href="https://github.com/stonepulse/LiveMedia/releases/latest"><img src="https://img.shields.io/badge/Release%20APK-2.3%20MB%20(R8)-1E8E3E?style=flat-square" alt="Release APK 2.3 MB" /></a>
     <img src="https://img.shields.io/badge/Fork%20of-RossSihovsk%2FLiveMedia-555?style=flat-square&logo=github" alt="Fork of RossSihovsk/LiveMedia" />
   </p>
 </div>
@@ -34,17 +36,67 @@
 
 ## ✨ Visual Preview
 
+### Expanded Live Activity Notification (Tapped Status Bar Chip, Dark & Light)
+
 <table>
   <tr>
-    <td align="center" width="46%">
-      <img src="docs/assets/settings_dark.png" width="310" alt="LiveMedia Next Material 3 Expressive Settings on Pixel 11 Pro XL" />
+    <td align="center" width="50%">
+      <img src="docs/assets/live_activity_dark.png" width="270" alt="Expanded Live Activity Notification in Dark Mode on Pixel 11 Pro XL" />
       <br />
-      <sub><b>Material 3 Expressive Settings &amp; Real-Time Live Preview</b><br />Captured on Google Pixel 11 Pro XL (Android 18 Beta 1)</sub>
+      <sub><b>Dark Mode — Expanded Live Update Card</b></sub>
     </td>
-    <td align="center" width="54%">
-      <img src="docs/assets/icon_showcase.png" width="420" alt="LiveMedia Next Adaptive Icon in 4 Modes" />
+    <td align="center" width="50%">
+      <img src="docs/assets/live_activity_light.png" width="270" alt="Expanded Live Activity Notification in Light Mode on Pixel 11 Pro XL" />
       <br />
-      <sub><b>Google Pixel-Style Adaptive Icon (Light, Dark &amp; Minimal)</b><br />Crisp white circular canvas with luminous Live-pill &amp; monochrome <code>evenOdd</code> cutouts</sub>
+      <sub><b>Light Mode — Expanded Live Update Card</b></sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <sub>Captured on <b>Google Pixel 11 Pro XL (Android 18 Beta 1)</b>: dynamic source player <code>smallIcon</code>, HSV album-art accent, <code>ProgressStyle</code> vertical capsule playhead thumb, and API 37 <code>STYLE_ICON_ONLY</code> transport buttons with a primary Play/Pause pill.</sub>
+</p>
+
+### Material 3 Expressive Settings & Real-Time Live Preview (Dark & Light)
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/assets/settings_dark.png" width="240" alt="LiveMedia Next Settings Dark Mode with Real-Time Live Preview" />
+      <br />
+      <sub><b>Dark Mode + Live Preview</b><br />Interactive status bar chip &amp; shade card preview</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/settings_light.png" width="240" alt="LiveMedia Next Settings Light Mode with Real-Time Live Preview" />
+      <br />
+      <sub><b>Light Mode + Live Preview</b><br />Material You light surface &amp; live style switching</sub>
+    </td>
+    <td align="center" width="34%">
+      <img src="docs/assets/settings_more_light.png" width="240" alt="LiveMedia Next Smart Visibility and App Theme Selector" />
+      <br />
+      <sub><b>Smart Visibility &amp; App Theme</b><br />System / Light / Dark selector &amp; contextual rules</sub>
+    </td>
+  </tr>
+</table>
+
+### Media Players Picker & Google Pixel-Style Adaptive Icon (4 Modes)
+
+<table>
+  <tr>
+    <td align="center" width="30%">
+      <img src="docs/assets/app_selection_dark.png" width="220" alt="Smart Media Players Picker in Dark Mode" />
+      <br />
+      <sub><b>Media Players Picker (Dark)</b><br />Auto-detected players &amp; filter chips</sub>
+    </td>
+    <td align="center" width="30%">
+      <img src="docs/assets/app_selection_light.png" width="220" alt="Smart Media Players Picker in Light Mode" />
+      <br />
+      <sub><b>Media Players Picker (Light)</b><br />Lazy IO icon cache &amp; instant search</sub>
+    </td>
+    <td align="center" width="40%">
+      <img src="docs/assets/icon_showcase.png" width="320" alt="LiveMedia Next Google Pixel-Style Adaptive Icon in 4 Modes" />
+      <br />
+      <sub><b>Google Pixel-Style Adaptive Icon</b><br />Light, Dark, Minimal Light &amp; Minimal Dark</sub>
     </td>
   </tr>
 </table>
@@ -67,7 +119,7 @@ This fork re-architects both the notification engine and the user interface arou
 | **Theme & Design System** | Hardcoded dark `Color(0xFF121212)`, no Light mode, no `values-night` | **Material 3 Expressive** with **Light / Dark / System** + **Material You Dynamic Color** + **Edge-to-Edge** |
 | **Settings UX** | Flat unsorted list of switches | **Interactive Real-Time Preview** + **ranked sections** + **contextual dependencies** (disabled/animated child controls) |
 | **Media Players Picker** | Scans & decodes every installed app icon eagerly on Main thread | **Lazy scan + bounded `LruCache(48)` on `Dispatchers.IO`** + smart auto-detection (`MediaBrowserService` + `CATEGORY_AUDIO`/`VIDEO`) + **Media / All / Enabled** filter chips |
-| **Build Footprint** | Bundled unused `Glide`, `material-icons-extended`, `localbroadcastmanager`, legacy `androidx.media` | **Clean Compose + Core-KTX stack**, R8 + `shrinkResources` → **2.2 MB Release APK** |
+| **Build Footprint** | Bundled unused `Glide`, `material-icons-extended`, `localbroadcastmanager`, legacy `androidx.media` | **Clean Compose + Core-KTX stack**, R8 + `shrinkResources` → **2.3 MB Release APK** |
 | **Localization** | Partial legacy strings (no Russian) | **Complete, idiomatic English & Russian (`en` / `ru`)** with zero hardcoded strings |
 
 ---
@@ -116,11 +168,18 @@ Android 16–18 restricts `FLAG_PROMOTED_ONGOING` Live Updates to native system 
 
 ## 🛠️ Build & Install
 
-### Requirements
+### Option 1: Download Signed Release APK (Recommended)
+Download the latest pre-built release directly from **[GitHub Releases](https://github.com/stonepulse/LiveMedia/releases/latest)**:
+- **Package ID:** `com.ross.livemedia` *(uninstall upstream `LiveMedia` first if installed, as this fork uses a different signing key)*
+- **APK Profile:** `2.3 MB`, R8 minified & resource-shrunk, **16 KB page-size aligned**, signed with **APK Signature Scheme v3 (RSA-4096)**
+
+### Option 2: Build from Source
+
+#### Requirements
 - **Android 16+** (`minSdk = 36`), optimized for **Android 17 / 18 (API 37)** on Google Pixel
 - **JDK 17** and **Android SDK Platform 37.0**
 
-### Build Commands
+#### Build Commands
 Debug builds use the `.next` application ID suffix (`com.ross.livemedia.next`, launcher label **LiveMedia Next**) so you can install and test side-by-side alongside upstream `LiveMedia`:
 
 ```bash
@@ -131,7 +190,7 @@ cd LiveMedia
 # Build side-by-side debug APK
 ./gradlew :app:assembleDebug
 
-# Build minified R8 release APK (2.2 MB)
+# Build minified R8 release APK (2.3 MB)
 ./gradlew :app:assembleRelease
 ```
 
