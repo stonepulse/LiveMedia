@@ -62,24 +62,50 @@
   <sub>Снято на <b>Google Pixel 11 Pro XL (Android 18 Beta 1)</b>: динамическая иконка исходного плеера (<code>smallIcon</code>), HSV-акцент из обложки (Dynamic Color), вертикальный ползунок-пилюля в <code>ProgressStyle</code>, живой таймер <code>MetricStyle</code> с семантическим цветом обложки (<code>SEMANTIC_STYLE_*</code>) и кнопки API 37 <code>STYLE_ICON_ONLY</code> с акцентной пилюлей Play/Pause.</sub>
 </p>
 
-### Настройки Material 3 Expressive и Live-превью в реальном времени (Dark & Light)
+### Интерфейс на русском языке (v3.3): Google Sans Flex и калиброванная кириллица
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/assets/settings_ru_dark.png" width="240" alt="Настройки LiveMedia Next в тёмной теме со шрифтом Google Sans Flex и Live-превью" />
+      <img src="docs/assets/settings_ru_dark.png" width="240" alt="Настройки LiveMedia Next v3.3 на русском языке в тёмной теме со шрифтом Google Sans Flex" />
       <br />
       <sub><b>Тёмная тема + Live-превью</b><br />Интерактивный предпросмотр островка и карточки</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/assets/settings_light.png" width="240" alt="Настройки LiveMedia Next в светлой теме с Live-превью" />
+      <img src="docs/assets/settings_ru_light.png" width="240" alt="Настройки LiveMedia Next v3.3 на русском языке в светлой теме со шрифтом Google Sans Flex" />
       <br />
       <sub><b>Светлая тема + Live-превью</b><br />Светлая палитра Material You и переключение стилей</sub>
     </td>
     <td align="center" width="34%">
-      <img src="docs/assets/settings_more_light.png" width="240" alt="Умная видимость и выбор темы в LiveMedia Next" />
+      <img src="docs/assets/settings_ru_more_dark.png" width="240" alt="Умная видимость, выбор плееров и темы в LiveMedia Next v3.3 на русском языке" />
       <br />
-      <sub><b>Умная видимость и тема приложения</b><br />Выбор Системная / Светлая / Тёмная и правила</sub>
+      <sub><b>Умная видимость, плееры и тема</b><br />Контекстные правила и выбор темы в тёмном режиме</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <sub>Обновлённый интерфейс <b>v3.3 Material 3 Expressive</b> на русском языке: шрифт <b>Google Sans Flex и калиброванная жирная кириллица (ось <code>GRAD</code>)</b> в светлой и тёмной темах для точного оптического баланса с латиницей.</sub>
+</p>
+
+### Настройки Material 3 Expressive (English UI, Dark & Light)
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/assets/settings_dark.png" width="240" alt="Настройки LiveMedia Next v3.3 (EN) в тёмной теме с Live-превью" />
+      <br />
+      <sub><b>Dark Mode + Live Preview</b><br />Интерактивный предпросмотр островка и карточки</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/settings_light.png" width="240" alt="Настройки LiveMedia Next v3.3 (EN) в светлой теме с Live-превью" />
+      <br />
+      <sub><b>Light Mode + Live Preview</b><br />Светлая палитра Material You и переключение стилей</sub>
+    </td>
+    <td align="center" width="34%">
+      <img src="docs/assets/settings_more_light.png" width="240" alt="Умная видимость, плееры и выбор темы в LiveMedia Next v3.3 (EN)" />
+      <br />
+      <sub><b>Smart Visibility, Players &amp; Theme</b><br />Выбор Системная / Светлая / Тёмная и правила</sub>
     </td>
   </tr>
 </table>

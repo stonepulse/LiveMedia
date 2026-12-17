@@ -62,27 +62,57 @@
   <sub>Captured on <b>Google Pixel 11 Pro XL (Android 18 Beta 1)</b>: dynamic source player <code>smallIcon</code>, HSV album-art accent (Dynamic Color), <code>ProgressStyle</code> vertical capsule playhead thumb, <code>MetricStyle</code> semantic artwork-colored primary live timer (<code>SEMANTIC_STYLE_*</code>), and API 37 <code>STYLE_ICON_ONLY</code> transport buttons with a primary Play/Pause pill.</sub>
 </p>
 
-### Material 3 Expressive Settings & Real-Time Live Preview (Dark & Light)
+### v3.3 Material 3 Expressive Settings & Google Sans Flex (Dark & Light)
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/assets/settings_dark.png" width="240" alt="LiveMedia Next Settings Dark Mode with Real-Time Live Preview" />
+      <img src="docs/assets/settings_dark.png" width="240" alt="LiveMedia Next v3.3 Settings Dark Mode with Google Sans Flex and Real-Time Live Preview" />
       <br />
       <sub><b>Dark Mode + Live Preview</b><br />Interactive status bar chip &amp; shade card preview</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/assets/settings_light.png" width="240" alt="LiveMedia Next Settings Light Mode with Real-Time Live Preview" />
+      <img src="docs/assets/settings_light.png" width="240" alt="LiveMedia Next v3.3 Settings Light Mode with Google Sans Flex and Real-Time Live Preview" />
       <br />
       <sub><b>Light Mode + Live Preview</b><br />Material You light surface &amp; live style switching</sub>
     </td>
     <td align="center" width="34%">
-      <img src="docs/assets/settings_more_light.png" width="240" alt="LiveMedia Next Smart Visibility and App Theme Selector" />
+      <img src="docs/assets/settings_more_light.png" width="240" alt="LiveMedia Next v3.3 Smart Visibility, Players and App Theme Selector" />
       <br />
-      <sub><b>Smart Visibility &amp; App Theme</b><br />System / Light / Dark selector &amp; contextual rules</sub>
+      <sub><b>Smart Visibility, Players &amp; Theme</b><br />System / Light / Dark selector &amp; contextual rules</sub>
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <sub>Refreshed <b>v3.3 Material 3 Expressive &amp; Google Sans Flex</b> UI: unified typography, interactive status bar &amp; shade preview, and contextual settings hierarchy.</sub>
+</p>
+
+### Russian Localization & Calibrated Cyrillic Typography
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/assets/settings_ru_dark.png" width="240" alt="LiveMedia Next v3.3 Russian UI Dark Mode with Google Sans Flex" />
+      <br />
+      <sub><b>Russian UI — Dark Mode</b><br />Live Preview &amp; primary controls</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/settings_ru_light.png" width="240" alt="LiveMedia Next v3.3 Russian UI Light Mode with Google Sans Flex" />
+      <br />
+      <sub><b>Russian UI — Light Mode</b><br />Material You light surface &amp; crisp Cyrillic</sub>
+    </td>
+    <td align="center" width="34%">
+      <img src="docs/assets/settings_ru_more_dark.png" width="240" alt="LiveMedia Next v3.3 Russian Smart Visibility, Players and Theme Selector" />
+      <br />
+      <sub><b>Smart Visibility, Players &amp; Theme</b><br />Idiomatic Russian controls in Dark Mode</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <sub>Full Russian (<code>ru</code>) interface rendered with <b>Google Sans Flex</b> and <code>GRAD</code>-calibrated Cyrillic bold weights matching English optical weight.</sub>
+</p>
 
 ### Media Players Picker & Google Pixel-Style Adaptive Icon (4 Modes)
 
