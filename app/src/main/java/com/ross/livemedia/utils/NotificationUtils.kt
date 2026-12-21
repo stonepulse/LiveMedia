@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.media.session.MediaSession
 import android.os.Build
@@ -20,9 +21,34 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 private val resourceIconCache = ConcurrentHashMap<Int, Icon>()
+private val tintedIconCache = ConcurrentHashMap<Long, Icon>()
+private const val MAX_TINTED_ICON_CACHE = 16
 
 private fun cachedResourceIcon(context: Context, @DrawableRes resId: Int): Icon =
     resourceIconCache.getOrPut(resId) { Icon.createWithResource(context, resId) }
+
+private fun cachedTintedIcon(context: Context, @DrawableRes resId: Int, tintColor: Int): Icon {
+    val brightened = brightenProgressAccent(tintColor)
+    val key = (resId.toLong() shl 32) or (brightened.toLong() and 0xFFFF_FFFFL)
+    tintedIconCache[key]?.let { return it }
+    if (tintedIconCache.size >= MAX_TINTED_ICON_CACHE) {
+        tintedIconCache.clear()
+    }
+    return Icon.createWithResource(context, resId).apply {
+        setTint(brightened)
+    }.also { tintedIconCache[key] = it }
+}
+
+/**
+ * Ensures artwork-extracted accents stay vibrant and legible on dark notification surfaces.
+ */
+internal fun brightenProgressAccent(color: Int): Int {
+    val hsv = FloatArray(3)
+    Color.colorToHSV(color, hsv)
+    hsv[1] = hsv[1].coerceAtLeast(0.62f)
+    hsv[2] = hsv[2].coerceAtLeast(0.94f)
+    return Color.HSVToColor(Color.alpha(color), hsv)
+}
 
 /**
  * Native Material 3 Expressive ProgressStyle (Android 16+ / API 36+).
@@ -48,7 +74,7 @@ fun buildNativeProgressStyle(
 
     val segment = Notification.ProgressStyle.Segment(totalUnits).apply {
         if (accentColor != null) {
-            setColor(accentColor)
+            setColor(brightenProgressAccent(accentColor))
         } else if (Build.VERSION.SDK_INT >= 37) {
             setSemanticStyle(Notification.SEMANTIC_STYLE_INFO)
         }
@@ -182,6 +208,7 @@ fun createDirectOutputSwitcherAction(
     sessionToken: MediaSession.Token?,
     requestCode: Int,
     iconOnly: Boolean,
+    iconTintColor: Int? = null,
 ): Notification.Action {
     val intent = Intent(context, OutputSwitcherActivity::class.java).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
@@ -203,7 +230,8 @@ fun createDirectOutputSwitcherAction(
         pendingIntent = pendingIntent,
         iconOnly = iconOnly,
         primaryEmphasis = false,
-        semanticAction = Notification.Action.SEMANTIC_ACTION_NONE
+        semanticAction = Notification.Action.SEMANTIC_ACTION_NONE,
+        iconTintColor = iconTintColor
     )
 }
 
@@ -223,6 +251,7 @@ fun createNativeMediaAction(
     primaryEmphasis: Boolean,
     directPendingIntent: PendingIntent? = null,
     semanticAction: Int = Notification.Action.SEMANTIC_ACTION_NONE,
+    iconTintColor: Int? = null,
 ): Notification.Action {
     val pendingIntent = directPendingIntent ?: run {
         val intent = Intent(context, MediaActionReceiver::class.java).apply {
@@ -242,7 +271,8 @@ fun createNativeMediaAction(
         pendingIntent = pendingIntent,
         iconOnly = iconOnly,
         primaryEmphasis = primaryEmphasis,
-        semanticAction = semanticAction
+        semanticAction = semanticAction,
+        iconTintColor = iconTintColor
     )
 }
 
@@ -254,9 +284,15 @@ private fun buildStyledAction(
     iconOnly: Boolean,
     primaryEmphasis: Boolean,
     semanticAction: Int,
+    iconTintColor: Int? = null,
 ): Notification.Action {
+    val icon = if (iconTintColor != null) {
+        cachedTintedIcon(context, iconRes, iconTintColor)
+    } else {
+        cachedResourceIcon(context, iconRes)
+    }
     val builder = Notification.Action.Builder(
-        cachedResourceIcon(context, iconRes),
+        icon,
         title,
         pendingIntent
     )

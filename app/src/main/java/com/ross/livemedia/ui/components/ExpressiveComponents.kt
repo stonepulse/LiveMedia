@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +45,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,9 +56,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ross.livemedia.R
+import com.ross.livemedia.notification.NotificationPreviewState
 import com.ross.livemedia.storage.NotificationCardStyle
 import com.ross.livemedia.storage.PillContent
 import com.ross.livemedia.storage.SettingsSnapshot
+import com.ross.livemedia.utils.formatTime
 
 enum class ExpressiveItemPosition {
     SINGLE,
@@ -377,16 +383,44 @@ fun LivePreviewHeroCard(
     snapshot: SettingsSnapshot,
     modifier: Modifier = Modifier
 ) {
-    var previewPlaying by remember { mutableStateOf(true) }
+    val liveTrack by NotificationPreviewState.track.collectAsState()
+    var demoPlaying by remember { mutableStateOf(true) }
+    val previewPlaying = liveTrack?.isPlaying ?: demoPlaying
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-    // Simulated artwork dominant color vs system primary when Dynamic Color is toggled
-    val artworkAccent = if (isDark) Color(0xFF7B9EFF) else Color(0xFF3467EB)
+    val fallbackAccent = if (isDark) Color(0xFF7B9EFF) else Color(0xFF3467EB)
+    val artworkAccent = liveTrack?.accentColor?.let(::Color) ?: fallbackAccent
     val accentColor by animateColorAsState(
         targetValue = if (snapshot.useDynamicColor) artworkAccent else MaterialTheme.colorScheme.primary,
         label = "previewAccent"
     )
     val onAccentColor = if (accentColor.luminance() > 0.5f) Color(0xFF0A193D) else Color.White
+
+    val displayTitle = liveTrack?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.preview_track_title)
+    val displayArtist = liveTrack?.artist ?: stringResource(R.string.preview_artist)
+    val displayAlbum = liveTrack?.album ?: stringResource(R.string.preview_album)
+    val displayProvider = liveTrack?.providerName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.preview_provider)
+    val displayProviderIcon = liveTrack?.providerIconRes ?: R.drawable.qobuz_com
+    val displayPositionMs = liveTrack?.positionMs ?: 102_000L
+    val displayDurationMs = liveTrack?.durationMs ?: 260_000L
+    val hasValidDuration = displayDurationMs > 0L
+    val progressFraction = if (hasValidDuration) {
+        (displayPositionMs.toFloat() / displayDurationMs.toFloat()).coerceIn(0.02f, 1f)
+    } else {
+        0.42f
+    }
+    val elapsedLabel = formatTime(displayPositionMs)
+    val remainingLabel = if (hasValidDuration) {
+        "-" + formatTime((displayDurationMs - displayPositionMs).coerceAtLeast(0L))
+    } else {
+        "--:--"
+    }
+    val durationLabel = if (hasValidDuration) formatTime(displayDurationMs) else "--:--"
+    val chipShortTitle = if (liveTrack != null) {
+        displayTitle.take(12)
+    } else {
+        stringResource(R.string.preview_chip_title)
+    }
 
     // Android 16-18 renders the status bar Live Update chip in a neutral translucent system surface
     val chipContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -394,25 +428,26 @@ fun LivePreviewHeroCard(
 
     val chipLabel = when (snapshot.pillContent) {
         PillContent.TITLE_THEN_CHRONO ->
-            if (previewPlaying) "${stringResource(R.string.preview_chip_title)} → 1:42"
-            else stringResource(R.string.preview_chip_title)
-        PillContent.ELAPSED -> if (previewPlaying) "1:42" else stringResource(R.string.preview_chip_title)
-        PillContent.REMAINING -> if (previewPlaying) "-2:38" else stringResource(R.string.preview_chip_title)
+            if (previewPlaying) "$chipShortTitle → $elapsedLabel"
+            else chipShortTitle
+        PillContent.ELAPSED -> if (previewPlaying) elapsedLabel else chipShortTitle
+        PillContent.REMAINING -> if (previewPlaying && hasValidDuration) remainingLabel else chipShortTitle
         PillContent.TITLE ->
-            if (snapshot.isScrollEnabled && snapshot.includeArtistInPill) {
-                "${stringResource(R.string.preview_artist)} → ${stringResource(R.string.preview_chip_title)}"
+            if (snapshot.isScrollEnabled && snapshot.includeArtistInPill && displayArtist.isNotBlank()) {
+                "${displayArtist.take(10)} → $chipShortTitle"
             } else {
-                stringResource(R.string.preview_chip_title)
+                chipShortTitle
             }
     }
 
-    val artistText = if (snapshot.showArtistName) stringResource(R.string.preview_artist) else ""
-    val albumText = if (snapshot.showAlbumName) stringResource(R.string.preview_album) else ""
+    val artistText = if (snapshot.showArtistName) displayArtist else ""
+    val albumText = if (snapshot.showAlbumName) displayAlbum else ""
     val subtitleText = listOf(artistText, albumText).filter { it.isNotBlank() }.joinToString(" • ")
 
     val headerParts = buildList {
-        if (snapshot.showMusicProvider) add(stringResource(R.string.preview_provider))
-        if (snapshot.showTimestamp) add("1:42 / 4:20")
+        if (snapshot.showMusicProvider) add(displayProvider)
+        if (snapshot.showTimestamp && hasValidDuration) add("$elapsedLabel / $durationLabel")
+        else if (snapshot.showTimestamp) add(elapsedLabel)
     }
 
     Surface(
@@ -455,7 +490,7 @@ fun LivePreviewHeroCard(
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
-                                painter = painterResource(R.drawable.qobuz_com),
+                                painter = painterResource(displayProviderIcon),
                                 contentDescription = null,
                                 tint = chipContentColor,
                                 modifier = Modifier.size(13.dp)
@@ -501,7 +536,7 @@ fun LivePreviewHeroCard(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                painter = painterResource(R.drawable.qobuz_com),
+                                painter = painterResource(displayProviderIcon),
                                 contentDescription = null,
                                 tint = accentColor,
                                 modifier = Modifier.size(11.dp)
@@ -530,7 +565,7 @@ fun LivePreviewHeroCard(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = stringResource(R.string.preview_track_title),
+                                text = displayTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
@@ -553,27 +588,39 @@ fun LivePreviewHeroCard(
                             enter = fadeIn() + expandHorizontally(),
                             exit = fadeOut() + shrinkHorizontally()
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            colors = listOf(
-                                                Color(0xFF68A9FF),
-                                                Color(0xFF3B76F6),
-                                                Color(0xFF4C5EF5)
-                                            )
-                                        )
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_music_note_rounded),
+                            val artBitmap = liveTrack?.albumArt
+                            if (artBitmap != null && !artBitmap.isRecycled) {
+                                Image(
+                                    bitmap = artBitmap.asImageBitmap(),
                                     contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
                                 )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            Brush.linearGradient(
+                                                colors = listOf(
+                                                    Color(0xFF68A9FF),
+                                                    Color(0xFF3B76F6),
+                                                    Color(0xFF4C5EF5)
+                                                )
+                                            )
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_music_note_rounded),
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -598,7 +645,7 @@ fun LivePreviewHeroCard(
                                 when (style) {
                                     NotificationCardStyle.PROGRESS -> {
                                         if (showProgress) {
-                                            PreviewProgressBar(accentColor = accentColor, progress = 0.42f)
+                                            PreviewProgressBar(accentColor = accentColor, progress = progressFraction)
                                         }
                                     }
                                     NotificationCardStyle.METRIC -> {
@@ -607,7 +654,7 @@ fun LivePreviewHeroCard(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             PreviewMetricChip(
-                                                value = "1:42",
+                                                value = elapsedLabel,
                                                 label = if (isPlaying) {
                                                     stringResource(R.string.metric_elapsed)
                                                 } else {
@@ -618,14 +665,14 @@ fun LivePreviewHeroCard(
                                                 modifier = Modifier.weight(1f)
                                             )
                                             PreviewMetricChip(
-                                                value = "-2:38",
+                                                value = remainingLabel,
                                                 label = stringResource(R.string.metric_remaining),
                                                 highlight = false,
                                                 accentColor = accentColor,
                                                 modifier = Modifier.weight(1f)
                                             )
                                             PreviewMetricChip(
-                                                value = "4:20",
+                                                value = durationLabel,
                                                 label = stringResource(R.string.metric_duration),
                                                 highlight = false,
                                                 accentColor = accentColor,
@@ -644,7 +691,7 @@ fun LivePreviewHeroCard(
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .fillMaxWidth(0.42f)
+                                                        .fillMaxWidth(progressFraction)
                                                         .fillMaxHeight()
                                                         .clip(CircleShape)
                                                         .background(accentColor)
@@ -700,7 +747,7 @@ fun LivePreviewHeroCard(
                                         },
                                         containerColor = accentColor,
                                         contentColor = onAccentColor,
-                                        onClick = { previewPlaying = !previewPlaying },
+                                        onClick = { if (liveTrack == null) demoPlaying = !demoPlaying },
                                         modifier = Modifier.weight(1.35f)
                                     )
                                     PreviewIconPill(
@@ -739,7 +786,7 @@ fun LivePreviewHeroCard(
                                         color = accentColor,
                                         modifier = Modifier
                                             .clip(CircleShape)
-                                            .clickable { previewPlaying = !previewPlaying }
+                                            .clickable { if (liveTrack == null) demoPlaying = !demoPlaying }
                                             .padding(horizontal = 4.dp, vertical = 2.dp)
                                     )
                                     Text(

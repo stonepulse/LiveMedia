@@ -11,8 +11,8 @@ android {
         applicationId = "com.ross.livemedia"
         minSdk = 36
         targetSdk = 37
-        versionCode = 330
-        versionName = "3.3"
+        versionCode = 340
+        versionName = "3.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

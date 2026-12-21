@@ -28,6 +28,7 @@ import com.ross.livemedia.utils.buildArtistAlbumTitle
 import com.ross.livemedia.utils.buildBaseBigTextStyle
 import com.ross.livemedia.utils.buildNativeMetricStyle
 import com.ross.livemedia.utils.buildNativeProgressStyle
+import com.ross.livemedia.utils.brightenProgressAccent
 import com.ross.livemedia.utils.combineProviderAndTimestamp
 import com.ross.livemedia.utils.createDirectOutputSwitcherAction
 import com.ross.livemedia.utils.createNativeMediaAction
@@ -97,6 +98,7 @@ class NotificationViewModel(
     private var pauseHideJob: Job? = null
     private var activePauseHideOption: HideOnPauseOption? = null
     private var headsUpResumeJob: Job? = null
+    private var unlockRefreshJob: Job? = null
     private val renderGeneration = AtomicLong(0L)
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -153,8 +155,23 @@ class NotificationViewModel(
             },
             deviceUnlocked = {
                 logger.info("Device unlocked: refreshing notification")
-                mediaStateManager.getUpdatedMusicState()?.let {
-                    updateNotification(it, isPeriodicTick = false)
+                // Keyguard/PowerManager can briefly still report locked right as SCREEN_ON/USER_PRESENT fires.
+                // Retry up to 3x350ms to resync the active MediaController and redraw cleanly.
+                unlockRefreshJob?.cancel()
+                unlockRefreshJob = scope.launch {
+                    repeat(3) { attempt ->
+                        delay(350L)
+                        if (lockScreenManager.isScreenUnlocked()) {
+                            mediaStateManager.maybeUpdateMediaController()
+                            val latestState = mediaStateManager.getUpdatedMusicState()
+                            if (latestState != null) {
+                                logger.info("Unlock media resync succeeded on attempt=${attempt + 1}")
+                                updateNotification(latestState, isPeriodicTick = false)
+                                return@launch
+                            }
+                        }
+                    }
+                    logger.info("Unlock media resync finished without active unlocked media state")
                 }
             }
         )
@@ -168,6 +185,7 @@ class NotificationViewModel(
             },
             noActiveMedia = {
                 logger.info("No active media: clearing notification and artwork cache")
+                NotificationPreviewState.clear()
                 syncQsDetectorActivation(hasActiveMedia = false)
                 isPausedHidden = false
                 isNotificationDismissed = false
@@ -251,9 +269,12 @@ class NotificationViewModel(
         logger.info("cleanup")
         if (!isInitialized) return
         isInitialized = false
+        NotificationPreviewState.clear()
         cancelAndStop()
         headsUpResumeJob?.cancel()
         headsUpResumeJob = null
+        unlockRefreshJob?.cancel()
+        unlockRefreshJob = null
         storageHelper.unregisterListener(prefsListener)
         lockScreenManager.cleanup()
         mediaStateManager.cleanup()
@@ -587,17 +608,37 @@ class NotificationViewModel(
         val contentIntent = musicState.sessionActivity ?: resolveFallbackContentIntent(musicState.packageName)
         val musicAppName = resolveAppName(musicState.packageName)
 
-        val cachedArtwork = if (prefs.showAlbumArt || prefs.useDynamicColor) {
+        val cachedArtwork = if (prefs.showAlbumArt || prefs.useDynamicColor || prefs.showProgress) {
             artCache.getOrLoadArtwork(musicState)
         } else {
             null
         }
 
-        val accentColor: Int? = if (prefs.useDynamicColor) {
-            cachedArtwork?.accentColor ?: artCache.getSourceColor(musicState.packageName)
+        // Use only the color extracted from this track's cover so bar, playhead, and icons
+        // never clash with an unrelated player-declared notification color.
+        val coverAccentColor: Int? = if (prefs.useDynamicColor) {
+            cachedArtwork?.accentColor
         } else {
             null
         }
+        val brightenedAccentColor: Int? = coverAccentColor?.let(::brightenProgressAccent)
+
+        val provider = MusicProvider.getByAppNameOrPackage(musicAppName, musicState.packageName)
+        NotificationPreviewState.publishIfChanged(
+            NotificationPreviewTrack(
+                trackKey = musicState.trackKey,
+                title = musicState.title,
+                artist = musicState.artist,
+                album = musicState.albumName,
+                providerName = musicAppName,
+                providerIconRes = provider.iconRes,
+                positionMs = positionMs,
+                durationMs = durationMs,
+                isPlaying = musicState.isEffectivelyPlaying,
+                albumArt = cachedArtwork?.bitmap ?: musicState.albumArt,
+                accentColor = brightenedAccentColor
+            )
+        )
 
         val smallIcon = resolveSmallIcon(musicAppName, musicState.packageName)
 
@@ -684,8 +725,8 @@ class NotificationViewModel(
             })
         }
 
-        if (accentColor != null) {
-            builder.setColor(accentColor)
+        if (brightenedAccentColor != null) {
+            builder.setColor(brightenedAccentColor)
         }
 
         var progressUnit = -1
@@ -698,7 +739,7 @@ class NotificationViewModel(
                             context = context,
                             durationMs = durationMs,
                             positionMs = positionMs,
-                            accentColor = accentColor,
+                            accentColor = coverAccentColor,
                             isIndeterminate = musicState.isLiveStream
                         )
                     )
@@ -709,7 +750,7 @@ class NotificationViewModel(
             NotificationCardStyle.METRIC -> {
                 if (Build.VERSION.SDK_INT >= 37) {
                     val semanticStyle = if (prefs.useDynamicColor) {
-                        AlbumArtCache.mapAccentColorToSemanticStyle(accentColor)
+                        AlbumArtCache.mapAccentColorToSemanticStyle(coverAccentColor)
                     } else {
                         Notification.SEMANTIC_STYLE_UNSPECIFIED
                     }
@@ -759,7 +800,7 @@ class NotificationViewModel(
 
         val sourceActions = artCache.getSourceActions(musicState.packageName)
         if (prefs.showActionButtons) {
-            addSmartTransportActions(builder, musicState, prefs, sourceActions)
+            addSmartTransportActions(builder, musicState, prefs, sourceActions, coverAccentColor)
         }
 
         if (contentIntent != null) {
@@ -777,7 +818,7 @@ class NotificationViewModel(
             append(subText).append('|')
             append(contentText).append('|')
             append(progressUnit).append('|')
-            append(accentColor).append('|')
+            append(brightenedAccentColor).append('|')
             append(prefs.showAlbumArt).append('|')
             append(prefs.showActionButtons).append('|')
             append(prefs.useIconOnlyActions).append('|')
@@ -795,6 +836,7 @@ class NotificationViewModel(
         state: MusicState,
         prefs: SettingsSnapshot,
         sourceActions: com.ross.livemedia.media.SourceMediaActions?,
+        iconTintColor: Int?,
     ) {
         val iconOnly = prefs.useIconOnlyActions
 
@@ -805,7 +847,8 @@ class NotificationViewModel(
                     targetPackage = state.packageName,
                     sessionToken = state.sessionToken,
                     requestCode = MediaStateManager.REQUEST_CODE_MEDIA_OUTPUT,
-                    iconOnly = iconOnly
+                    iconOnly = iconOnly,
+                    iconTintColor = iconTintColor
                 )
             )
         } else if (state.actions == 0L || state.supportsAction(PlaybackState.ACTION_SKIP_TO_PREVIOUS)) {
@@ -818,7 +861,8 @@ class NotificationViewModel(
                     requestCode = MediaStateManager.REQUEST_CODE_PREVIOUS,
                     iconOnly = iconOnly,
                     primaryEmphasis = false,
-                    directPendingIntent = sourceActions?.previousIntent
+                    directPendingIntent = sourceActions?.previousIntent,
+                    iconTintColor = iconTintColor
                 )
             )
         } else if (state.supportsAction(PlaybackState.ACTION_REWIND)) {
@@ -831,7 +875,8 @@ class NotificationViewModel(
                     requestCode = MediaStateManager.REQUEST_CODE_REWIND,
                     iconOnly = iconOnly,
                     primaryEmphasis = false,
-                    directPendingIntent = sourceActions?.rewindIntent
+                    directPendingIntent = sourceActions?.rewindIntent,
+                    iconTintColor = iconTintColor
                 )
             )
         }
@@ -851,7 +896,8 @@ class NotificationViewModel(
                     Notification.Action.SEMANTIC_ACTION_PAUSE
                 } else {
                     Notification.Action.SEMANTIC_ACTION_PLAY
-                }
+                },
+                iconTintColor = iconTintColor
             )
         )
 
@@ -865,7 +911,8 @@ class NotificationViewModel(
                     requestCode = MediaStateManager.REQUEST_CODE_NEXT,
                     iconOnly = iconOnly,
                     primaryEmphasis = false,
-                    directPendingIntent = sourceActions?.nextIntent
+                    directPendingIntent = sourceActions?.nextIntent,
+                    iconTintColor = iconTintColor
                 )
             )
         } else if (state.supportsAction(PlaybackState.ACTION_FAST_FORWARD)) {
@@ -878,7 +925,8 @@ class NotificationViewModel(
                     requestCode = MediaStateManager.REQUEST_CODE_FAST_FORWARD,
                     iconOnly = iconOnly,
                     primaryEmphasis = false,
-                    directPendingIntent = sourceActions?.fastForwardIntent
+                    directPendingIntent = sourceActions?.fastForwardIntent,
+                    iconTintColor = iconTintColor
                 )
             )
         }
